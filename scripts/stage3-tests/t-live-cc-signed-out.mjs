@@ -35,7 +35,8 @@ check("public list: strengths carry only label + price, plus `certified: true` w
 const flagged = S.filter((s) => s.certified).map((s) => `${s.slug} ${s.label}`);
 check("public list: certified flags match production (0 published certificates → none flagged)", flagged.length === 0, flagged.join(", ") || "none flagged");
 const search = await get(`/api/verify/search?q=${encodeURIComponent(TEST_LOT)}`);
-check("certificate search: the hidden TEST record is not returned", search.status === 200 && !search.text.includes(TEST_LOT), `${search.status}`);
+const sr = JSON.parse(search.text); const { query: _q, ...rest } = sr; void _q;
+check("certificate search: the hidden TEST record is not returned (no groups, no exact lot, not in suggestions)", search.status === 200 && sr.groups.length === 0 && !sr.exactLot && !JSON.stringify(rest).includes(TEST_LOT), search.text.slice(0, 160));
 const lot = await get(`/lot/${encodeURIComponent(TEST_LOT)}`);
 check("lot page for the TEST record: 'No published certificate found'", /No published certificate found/.test(lot.text), `${lot.status}`);
 check("/how-we-test loads (200)", (await get("/how-we-test")).status === 200);
