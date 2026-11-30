@@ -5,6 +5,7 @@ import { CATEGORIES } from "@/lib/products";
 import { pricedSizes } from "@/lib/products/pricing";
 import type { Product } from "@/lib/types";
 import { ProductCard } from "@/components/ProductCard";
+import { isCertifiedTile } from "@/lib/products/certificate-tile";
 import { RecentlyViewed } from "@/components/RecentlyViewed";
 import { searchScore } from "@/lib/search";
 
@@ -87,6 +88,7 @@ function ShopCatalog({ products, urlQuery }: { products: Product[]; urlQuery: st
       }
     });
   }, [products, category, query, sort, minPurity]);
+  const reserveCertificateLine = filtered.some((p) => isCertifiedTile(p));
 
   const activeFilters = [
     category !== "All" && { label: category, clear: () => setCategory("All") },
@@ -228,10 +230,11 @@ function ShopCatalog({ products, urlQuery }: { products: Product[]; urlQuery: st
             )}
           </div>
 
+          {/* Every tile keeps the certificate line when any tile shows it, so rows stay aligned (ProductCard). */}
           {filtered.length > 0 ? (
             <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
               {filtered.map((product) => (
-                <ProductCard key={product.slug} product={product} />
+                <ProductCard key={product.slug} product={product} reserveCertificateLine={reserveCertificateLine} />
               ))}
             </div>
           ) : (

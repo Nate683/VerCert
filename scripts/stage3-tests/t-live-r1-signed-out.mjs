@@ -30,7 +30,7 @@ check("public list: hidden products absent (TB-500, CJC-1295 No DAC, Semax/Selan
 check("public list: BPC-157 shows only its active 10mg strength (deactivated 20mg absent)", JSON.stringify(C.find((c) => c.slug === "bpc-157")?.strengths.map((s) => s.label)) === '["10mg"]');
 check("public list: alphabetical", C.every((c, i) => i === 0 || C[i - 1].name.localeCompare(c.name, "en", { sensitivity: "base" }) <= 0));
 const allowed = new Set(["slug", "name", "alternateNames", "casNumber", "imageUrl", "strengths"]);
-check("public list: only name / alternate names / CAS / photo / strengths + prices (no stock, SKU, purity, cost, lot)", C.every((c) => Object.keys(c).every((k) => allowed.has(k)) && c.strengths.every((s) => Object.keys(s).join() === "label,price")));
+check("public list: only name / alternate names / CAS / photo / strengths + prices (no stock, SKU, purity, cost, lot)", C.every((c) => Object.keys(c).every((k) => allowed.has(k)) && c.strengths.every((s) => ["label,price", "label,price,certified"].includes(Object.keys(s).join()) && (s.certified === undefined || s.certified === true))));
 check("public list: effective price = regular price everywhere (no public promotion)", C.every((c) => c.strengths.every((s) => s.price.effectiveUsd === s.price.regularUsd)));
 const tb4 = C.find((c) => c.slug === "tb-4");
 check("public list: TB-4 is 'TB-4 (Full Length)' with alternate name 'TB-4'", tb4?.name === "TB-4 (Full Length)" && tb4.alternateNames?.includes("TB-4"), JSON.stringify(tb4 && { name: tb4.name, alt: tb4.alternateNames }));

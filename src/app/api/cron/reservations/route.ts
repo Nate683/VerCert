@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sweepExpiredReservations } from "@/lib/inventory";
 import { withApiErrorHandling } from "@/lib/api-error";
+import { syncLotCertificateAlerts } from "@/lib/lot-certificate-alerts";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -19,5 +20,11 @@ export const GET = withApiErrorHandling(async (request: Request) => {
     return NextResponse.json({ error: "Not authorized." }, { status: 401 });
   }
   const released = await sweepExpiredReservations("system:cron", "cron");
-  return NextResponse.json({ released });
+  // Certificate connectivity (Phase 5): also raise any "released lot without a published certificate" alerts, so they
+  // appear even when nobody opens the Executive Office. A failure here never affects the sweep.
+  const lotCertificateAlerts = await syncLotCertificateAlerts("system:cron").catch((err) => {
+    console.error("[cron] lot certificate alerts:", err);
+    return null;
+  });
+  return NextResponse.json({ released, lotCertificateAlerts: lotCertificateAlerts?.length ?? null });
 });

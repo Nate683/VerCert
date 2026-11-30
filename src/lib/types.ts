@@ -39,6 +39,9 @@ export type SizeOption = {
   estimatedAvailableOn?: string | null;
   // The strength's own vial image; the product photo is the fallback.
   imageUrl?: string | null;
+  // Display only, set server-side for list views (lib/coa/public.ts withCertifiedStrengths): the lot this strength
+  // would ship from next has a published certificate. Absent otherwise. Never stored.
+  certified?: true;
 };
 
 export type PricedSize = SizeOption & { priceUsd: number };

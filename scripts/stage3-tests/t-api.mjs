@@ -11,6 +11,14 @@ const BASE = "http://localhost:3300";
 const PART = process.env.PART ?? "A";
 const pool = new pg.Pool({ host: "127.0.0.1", port: 5491, user: "demo", password: "demo", database: "demo", max: 10 });
 const q = async (t, p = []) => (await pool.query(t, p)).rows;
+
+// Certificate connectivity (Phase 5): a lot is released only with a PUBLISHED certificate for its strength + VeriCert lot
+// number, so a test that releases a lot first publishes a local test certificate for it (local test DB only).
+async function publishTestCertificate(strengthId, lot) {
+  await q(`INSERT INTO coa_records (id, lot_number, strength_id, product_slug, size_label, approval_status, public_visibility, published_at, is_test, created_at, created_by, updated_at, updated_by)
+           SELECT gen_random_uuid()::text, $2, s.id, s.product_slug, s.label, 'approved', 'public', now()::text, false, now()::text, 'local-test', now()::text, 'local-test'
+             FROM product_strengths s WHERE s.id = $1 ON CONFLICT DO NOTHING`, [strengthId, lot]);
+}
 const one = async (t, p) => (await q(t, p))[0];
 
 let pass = 0, fail = 0;
@@ -57,7 +65,9 @@ const orderByRef = (ref) => one("SELECT *, needs_review::text AS nr FROM orders 
 async function receiveApproved(s, qty, cookie = COMMAND) {
   const r = await api(`/api/executive/inventory/${s.id}/lots`, { method: "POST", cookie, body: { quantity: qty, manufacturerLot: `MFR-${randomUUID().slice(0, 6)}`, idempotencyKey: randomUUID() } });
   const lotId = r.data?.result?.lot_id;
-  const a = await api(`/api/executive/lots/${lotId}`, { method: "PATCH", cookie, body: { testingStatus: "passed", releaseStatus: "approved", vericertLotNumber: `VC-T-${randomUUID().slice(0, 8)}`, reason: "test approval", idempotencyKey: randomUUID() } });
+  const vc = `VC-T-${randomUUID().slice(0, 8)}`;
+  await publishTestCertificate(s.id, vc);
+  const a = await api(`/api/executive/lots/${lotId}`, { method: "PATCH", cookie, body: { testingStatus: "passed", releaseStatus: "approved", vericertLotNumber: vc, reason: "test approval", idempotencyKey: randomUUID() } });
   return { lotId, receive: r, approve: a };
 }
 async function setConfig(enabled, extra = {}) {
@@ -174,6 +184,7 @@ if (PART === "A") {
   check("lots: approving an untested lot without justification is refused (400)", nb.status === 400, nb.data?.error);
   const noVc = await api(`/api/executive/lots/${badApprove.data.result.lot_id}`, { method: "PATCH", cookie: COMMAND, body: { testingStatus: "passed", releaseStatus: "approved", idempotencyKey: randomUUID() } });
   check("D4 (API): a tested lot without a VeriCert lot number can't be approved (400, says why)", noVc.status === 400 && /VeriCert lot number/.test(noVc.data.error ?? ""), noVc.data.error);
+  await publishTestCertificate(S.id, "VC-D4-0001");
   const withVc = await api(`/api/executive/lots/${badApprove.data.result.lot_id}`, { method: "PATCH", cookie: COMMAND, body: { testingStatus: "passed", releaseStatus: "approved", vericertLotNumber: "VC-D4-0001", idempotencyKey: randomUUID() } });
   check("D4 (API): the same lot approves once its VeriCert lot number is given", withVc.status === 200 && withVc.data.lot.releaseStatus === "approved" && withVc.data.lot.vericertLotNumber === "VC-D4-0001");
   await api(`/api/executive/lots/${badApprove.data.result.lot_id}`, { method: "PATCH", cookie: COMMAND, body: { releaseStatus: "quarantined", reason: "test lot, not for sale", idempotencyKey: randomUUID() } });

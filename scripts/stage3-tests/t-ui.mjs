@@ -19,6 +19,14 @@ const edge = spawn(EDGE, ["--headless=new", `--user-data-dir=${profile}`, "--rem
 const pool = new pg.Pool({ host: "127.0.0.1", port: 5491, user: "demo", password: "demo", database: "demo", max: 4 });
 const q = async (t, p = []) => (await pool.query(t, p)).rows;
 
+// Certificate connectivity (Phase 5): a lot is released only with a PUBLISHED certificate for its strength + VeriCert lot
+// number, so a test that releases a lot first publishes a local test certificate for it (local test DB only).
+async function publishTestCertificate(strengthId, lot) {
+  await q(`INSERT INTO coa_records (id, lot_number, strength_id, product_slug, size_label, approval_status, public_visibility, published_at, is_test, created_at, created_by, updated_at, updated_by)
+           SELECT gen_random_uuid()::text, $2, s.id, s.product_slug, s.label, 'approved', 'public', now()::text, false, now()::text, 'local-test', now()::text, 'local-test'
+             FROM product_strengths s WHERE s.id = $1 ON CONFLICT DO NOTHING`, [strengthId, lot]);
+}
+
 let pass = 0, fail = 0; const failures = [];
 const check = (name, ok, detail = "") => { if (ok) pass++; else { fail++; failures.push(name); } console.log(`${ok ? "PASS" : "FAIL"}  [UI] ${name}${detail ? `  — ${detail}` : ""}`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -181,6 +189,7 @@ for (const [label, viewport] of [["desktop", { width: 1366, height: 860 }], ["mo
   check("D4 (browser): approving without a VeriCert lot number is blocked, with the reason shown", blocked && Boolean(await page.$("[data-needs-vericert]")));
   await page.type("[data-lot-form='manage'] input[aria-label='VeriCert lot number (certificate)']", "VC-UI-0001");
   await page.waitForFunction(() => !document.querySelector("[data-lot-form='manage'] button[type='submit']").disabled, { timeout: 5000 });
+  await publishTestCertificate(s.id, "VC-UI-0001");
   await page.click("[data-lot-form='manage'] button[type='submit']");
   await page.waitForFunction(() => /Saved/.test(document.querySelector("[data-lot-message]")?.textContent ?? ""), { timeout: 15000 });
   await page.waitForFunction((c) => document.querySelector(`[data-lot="${c}"]`)?.getAttribute("data-eligible") === "1", { timeout: 15000 }, newLot);

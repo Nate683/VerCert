@@ -8,7 +8,10 @@ import { searchScore } from "./search";
 // appear. One entry per compound; its strengths are listed inside it, so several strengths count once.
 //
 // It carries only what the search shows: name, alternate names and CAS (for matching), the existing product photo,
-// and each strength's label and price. No stock, lot, purity, cost, SKU, certificate or link data.
+// and each strength's label and price. No stock, lot, purity, cost, SKU or link data. The one certificate fact it
+// carries (owner decision, certificate connectivity, November 27 2026): `certified: true` on a strength whose next lot
+// to ship has a published certificate — an availability flag only, present only when true (never a negative, a lot,
+// a laboratory, a count or any detail).
 
 // Products left out of the PUBLIC compound list and its count only (owner decision, Package 1 final corrections):
 // BAC Water is a laboratory supply, not a compound. It stays on sale, in the signed-in catalog search (/api/catalog)
@@ -25,7 +28,7 @@ export type PublicPrice = {
   effectiveUsd: number;
 };
 
-export type PublicStrength = { label: string; price: PublicPrice };
+export type PublicStrength = { label: string; price: PublicPrice; certified?: true };
 
 export type PublicCompound = {
   slug: string;
@@ -41,14 +44,15 @@ export function publicPrice(size: PricedSize): PublicPrice {
   return { regularUsd: size.priceUsd, effectiveUsd: size.priceUsd };
 }
 
-export function toPublicCompound(product: Product): PublicCompound {
+// `certified`: permanent ids of the strengths whose next lot has a published certificate (lib/coa/public.ts).
+export function toPublicCompound(product: Product, certified?: ReadonlySet<string>): PublicCompound {
   return {
     slug: product.slug,
     name: product.name,
     alternateNames: product.alternateNames?.length ? product.alternateNames : undefined,
     casNumber: product.casNumber ?? null,
     imageUrl: product.imageUrl ?? product.primaryImageUrl ?? undefined,
-    strengths: pricedSizes(product).map((s) => ({ label: s.label, price: publicPrice(s) })),
+    strengths: pricedSizes(product).map((s) => ({ label: s.label, price: publicPrice(s), ...(s.id && certified?.has(s.id) ? { certified: true as const } : {}) })),
   };
 }
 

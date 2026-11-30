@@ -4,6 +4,7 @@ import { listProducts } from "@/lib/products";
 import { toStorefrontProduct, withPublicPrice } from "@/lib/products/storefront";
 import { withStock } from "@/lib/inventory";
 import { withCertifiedPurity } from "@/lib/products/certified-purity";
+import { withCertifiedStrengths } from "@/lib/coa/public";
 import { getCurrentCustomer } from "@/lib/users/current-user";
 import { HomeFeaturedGrid } from "@/components/HomeFeaturedGrid";
 import { VialGlyph } from "@/components/VialGlyph";
@@ -45,7 +46,7 @@ const TRUST_POINTS = [
 
 export default async function Home() {
   const [products, hero, featuredContent, sections, customer] = await Promise.all([
-    listProducts().then(withStock).then(withCertifiedPurity),
+    listProducts().then(withStock).then(withCertifiedPurity).then(withCertifiedStrengths),
     getContent("home_hero", DEFAULT_HOME_HERO),
     getContent("featured_products", DEFAULT_FEATURED),
     getContent("home_sections", DEFAULT_HOME_SECTIONS),

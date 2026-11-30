@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ProductCard } from "@/components/ProductCard";
+import { isCertifiedTile } from "@/lib/products/certificate-tile";
 import { useExecMode } from "@/lib/exec-mode-context";
 import type { Product } from "@/lib/types";
 
@@ -17,6 +18,8 @@ export function HomeFeaturedGrid({ products, pricingLocked = false }: { products
   const [dragSlug, setDragSlug] = useState<string | null>(null);
 
   const ordered = order.map((slug) => products.find((p) => p.slug === slug)).filter((p): p is Product => Boolean(p));
+  // Every tile keeps the certificate line when any tile shows it, so rows stay aligned (ProductCard).
+  const reserveCertificateLine = ordered.some((p) => isCertifiedTile(p, pricingLocked));
 
   async function persistOrder(newOrder: string[]) {
     beginSave();
@@ -58,10 +61,10 @@ export function HomeFeaturedGrid({ products, pricingLocked = false }: { products
             onDrop={() => handleDrop(product.slug)}
             className="cursor-move outline-dashed outline-1 outline-transparent transition-colors hover:outline-gold/60"
           >
-            <ProductCard product={product} pricingLocked={pricingLocked} />
+            <ProductCard product={product} pricingLocked={pricingLocked} reserveCertificateLine={reserveCertificateLine} />
           </div>
         ) : (
-          <ProductCard key={product.slug} product={product} pricingLocked={pricingLocked} />
+          <ProductCard key={product.slug} product={product} pricingLocked={pricingLocked} reserveCertificateLine={reserveCertificateLine} />
         )
       )}
     </div>

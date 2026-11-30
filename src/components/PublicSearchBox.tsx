@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { matchPublicCompounds, usd, type PublicCompound } from "@/lib/catalog-public";
 import { usePublicCatalog } from "@/lib/use-public-catalog";
+import { CertificateAvailable } from "./CertificateAvailable";
 import { REGISTER_FORM_HEADING_ID, useCatalogOverlay } from "./CatalogOverlay";
 
 // The SIGNED-OUT header search (Website Refinements Package 1; presentation refined in Visual Package 2). The
@@ -199,6 +200,7 @@ export function PublicSearchBox({ onNavigate, idSuffix = "", anchor = "right" }:
                           <Link key={s.label} href="/register" onClick={(e) => { e.preventDefault(); toRegister(); }}
                             className="border border-white/10 px-2 py-0.5 text-[11px] text-white/60 transition-colors hover:border-gold/60" data-public-strength>
                             {s.label} · <span className="text-gold" data-public-price><Price price={s.price} /></span>
+                            {s.certified && <> · <CertificateAvailable tone="dark" /></>}
                           </Link>
                         ))}
                       </div>

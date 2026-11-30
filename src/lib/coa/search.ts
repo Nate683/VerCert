@@ -21,6 +21,9 @@ export type Searchable = Omit<PublicReport, "testing"> & {
   sizeLabel: string | null;
   sku: string | null;
   productSlug: string | null;
+  // The strength's permanent id (Phase 1), server-only like productSlug. sizeLabel/sku above are the strength's
+  // CURRENT name and code, resolved through this id, so a renamed strength keeps its certificates.
+  strengthId?: string | null;
   aliases: string[];
   createdAt: string;
 };

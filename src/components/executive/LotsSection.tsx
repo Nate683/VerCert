@@ -132,6 +132,10 @@ export function LotsSection({ strengthId, lots, onChanged }: { strengthId: strin
   const needsJustification = approving && (testing !== "passed" || managed!.kind !== "received");
   // D4: no lot is approved without a VeriCert lot number (the server refuses it too).
   const missingVericert = Boolean(approving && !managed!.vericertLotNumber && !details.vericertLotNumber.trim());
+  // Phase 5: no release without a published certificate for this strength + VeriCert lot (and never a reconciliation
+  // lot). Decided here from the saved lot; a VeriCert number changed in this form is checked by the server on save.
+  const vericertUnchanged = details.vericertLotNumber.trim() === (managed?.vericertLotNumber ?? "");
+  const releaseBlocked = Boolean(approving && !missingVericert && managed!.releaseBlock && (managed!.kind === "reconciliation" || vericertUnchanged));
 
   return (
     <div className="mt-6" data-lots>
@@ -175,10 +179,16 @@ export function LotsSection({ strengthId, lots, onChanged }: { strengthId: strin
                   <td className="py-1.5 pr-3">
                     <span className={`inline-block border px-1.5 py-0.5 text-[9px] uppercase tracking-[0.12em] ${RELEASE_TONE[l.releaseStatus]}`}>{LOT_RELEASE_LABELS[l.releaseStatus]}</span>
                     <span className="block text-[10px] text-white/40">{l.eligible ? "sellable" : "not sellable"}</span>
+                    {/* Phase 5: why it can't be released, before anyone tries (the database refuses it too). */}
+                    {l.releaseBlock && (
+                      <span className="mt-0.5 block text-[10px] leading-snug text-[var(--x-negative,#e0675f)]" data-release-block title={l.releaseBlock}>
+                        {l.kind === "reconciliation" ? "Can't be released (reconciliation lot)" : !l.vericertLotNumber ? "Needs VeriCert lot no. + published certificate" : "Can't be released: no published certificate"}
+                      </span>
+                    )}
                   </td>
                   <td className="py-1.5 pr-3 text-white/60">
                     {l.certificates.length === 0 ? "none on file" : l.certificates.map((c) => (
-                      <span key={c.id} className="block">{c.labReportId ?? "report"} · {c.approvalStatus ?? "?"}{c.isTest ? " · TEST" : ""}</span>
+                      <span key={c.id} className="block">{c.labReportId ?? "report"} · {c.published ? "published" : c.approvalStatus ?? "?"}{c.isTest ? " · TEST" : ""}{c.sameStrength ? "" : " · other strength"}</span>
                     ))}
                   </td>
                   <td className="py-1.5 text-right whitespace-nowrap">
@@ -219,7 +229,7 @@ export function LotsSection({ strengthId, lots, onChanged }: { strengthId: strin
                 <label className="block">
                   {field("Release status")}
                   <select value={release} onChange={(e) => setRelease(e.target.value as LotReleaseStatus)} aria-label="Release status" className="input-field mt-1">
-                    {LOT_RELEASE_STATUSES.map((s) => <option key={s} value={s} disabled={s === "approved" && testing === "failed"}>{LOT_RELEASE_LABELS[s]}</option>)}
+                    {LOT_RELEASE_STATUSES.map((s) => <option key={s} value={s} disabled={s === "approved" && (testing === "failed" || managed?.kind === "reconciliation")}>{LOT_RELEASE_LABELS[s]}</option>)}
                   </select>
                 </label>
               </>
@@ -237,13 +247,16 @@ export function LotsSection({ strengthId, lots, onChanged }: { strengthId: strin
               {managed!.kind === "received" ? "This lot hasn't passed testing." : "This is the reconciliation/returns lot — its units have no verified batch."} Approving makes its units sellable.
             </p>
           )}
+          {releaseBlocked && (
+            <p className="mt-2 text-[11px] text-[var(--x-negative,#e0675f)]" data-release-blocked>{managed!.releaseBlock}</p>
+          )}
           {missingVericert && (
             <p className="mt-2 text-[11px] text-[var(--x-negative,#e0675f)]" data-needs-vericert>
               A lot can&apos;t be approved without a VeriCert lot number — it is what customers verify against. Enter it above.
             </p>
           )}
           <div className="mt-3 flex gap-2">
-            <button type="submit" disabled={busy || missingVericert}
+            <button type="submit" disabled={busy || missingVericert || releaseBlocked}
               className="border border-[var(--x-muted)] bg-[var(--x-raised)] px-4 py-2 text-[10px] uppercase tracking-[0.12em] text-[var(--x-text)] disabled:opacity-40">
               {busy ? "Saving…" : mode.kind === "receive" ? "Record received lot" : mode.kind === "split" ? "Move units" : "Save lot"}
             </button>

@@ -16,6 +16,8 @@ import {
 import { AVAILABILITY_LABELS, type AvailabilityStatus } from "@/lib/products/availability";
 import { scrollElementIntoView } from "@/lib/scroll-into-view";
 import { LotsSection } from "./LotsSection";
+import { fetchLotCertificateAlerts, LotCertificateAlerts } from "./LotCertificateAlerts";
+import type { LotCertificateAlert } from "@/lib/lot-certificate-alerts";
 
 // Executive Office → Stock (Stage 2): stock per strength (SKU). View by product and strength, search by name or
 // SKU, filter by level, open one SKU for its details, adjustments, low-stock threshold and full movement history.
@@ -50,6 +52,7 @@ export function StockPanel({ variant }: { variant: "command" | "office" }) {
   const cardClass = variant === "command" ? "command-panel p-6" : "office-card";
   const [rows, setRows] = useState<StrengthStockRow[]>([]);
   const [recent, setRecent] = useState<InventoryMovement[]>([]);
+  const [lotAlerts, setLotAlerts] = useState<LotCertificateAlert[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -60,8 +63,11 @@ export function StockPanel({ variant }: { variant: "command" | "office" }) {
   // scroll the page.
   const [scrollRequest, setScrollRequest] = useState<{ id: string; at: number } | null>(null);
 
+  const reloadLotAlerts = useCallback(async () => setLotAlerts(await fetchLotCertificateAlerts()), []);
   const load = useCallback(async () => {
-    const res = await fetch("/api/executive/inventory", { cache: "no-store" });
+    // Phase 5: the lot certificate alerts load WITH the stock, so the banner is in place before any scroll below.
+    const [res, alerts] = await Promise.all([fetch("/api/executive/inventory", { cache: "no-store" }), fetchLotCertificateAlerts()]);
+    setLotAlerts(alerts);
     if (!res.ok) {
       setLoadError(`Stock couldn't be loaded (${res.status}).`);
       setLoading(false);
@@ -125,6 +131,8 @@ export function StockPanel({ variant }: { variant: "command" | "office" }) {
 
   return (
     <div className="space-y-6" data-stock-panel>
+      {/* Phase 5: released lots without a published certificate, until acknowledged. */}
+      <LotCertificateAlerts alerts={lotAlerts} onChanged={reloadLotAlerts} onOpenStrength={(id) => open(id)} />
       <div className={cardClass}>
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <p className="text-xs uppercase tracking-[0.2em] text-white/40">Stock by strength</p>

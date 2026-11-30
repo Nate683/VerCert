@@ -216,9 +216,9 @@ export default async function OrderPage({
                       {item.sizeLabel} × {item.quantity}
                     </p>
                     {(() => {
-                      // The VeriCert lot(s) this line was filled from, each linked to its permanent lot page (its
-                      // published certificate, or a plain statement that none is published yet). Several lots: each
-                      // with its quantity.
+                      // The VeriCert lot(s) this line was filled from. A lot whose certificate is published for this
+                      // line's strength links to its public certificate view (the permanent lot page); any other lot
+                      // shows its number alone — no link, no message. Several lots: each with its quantity.
                       const lots = (fulfilledLots.get(index) ?? []).filter((l) => l.vericertLot);
                       if (lots.length === 0) return null;
                       return (
@@ -227,9 +227,13 @@ export default async function OrderPage({
                           {lots.map((l, i) => (
                             <span key={l.vericertLot}>
                               {i > 0 && ", "}
-                              <Link href={`/lot/${encodeURIComponent(l.vericertLot!)}`} className="inline-block py-1 underline-offset-4 hover:underline">
-                                {l.vericertLot}
-                              </Link>
+                              {l.certified ? (
+                                <Link href={`/lot/${encodeURIComponent(l.vericertLot!)}`} className="inline-block py-1 underline underline-offset-4 hover:text-gold-ink" data-lot-certificate-link>
+                                  {l.vericertLot}
+                                </Link>
+                              ) : (
+                                <span className="inline-block py-1">{l.vericertLot}</span>
+                              )}
                               {lots.length > 1 && ` (${l.quantity})`}
                             </span>
                           ))}

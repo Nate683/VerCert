@@ -8,6 +8,8 @@ import { useExecMode } from "@/lib/exec-mode-context";
 import { productImageAlt, productImageSources } from "@/lib/products/images";
 import { pricedSizes } from "@/lib/products/pricing";
 import { availabilityLabel, availabilityStatus } from "@/lib/products/availability";
+import { CertificateAvailable } from "./CertificateAvailable";
+import { isCertifiedTile } from "@/lib/products/certificate-tile";
 
 // The tile's unit price. One size (or the one a signed-out homepage tile
 // carries, see withPublicPrice): "$64.99 / 10mg vial". Several: the range,
@@ -29,10 +31,15 @@ function unitPrice(product: Product): string | null {
 // it only opens the product page, where the size is chosen and the purchase
 // button reflects status, stock and the ordering switch. The card never adds
 // to the cart.
-export function ProductCard({ product, pricingLocked = false }: { product: Product; pricingLocked?: boolean }) {
+// `reserveCertificateLine`: set by a grid when ANY of its tiles carries the indicator, so every tile in that grid keeps
+// the same line (empty where there is nothing to say) and prices and buttons still line up across a row. A grid with
+// no certified tile reserves nothing and is exactly as before.
+export function ProductCard({ product, pricingLocked = false, reserveCertificateLine = false }: { product: Product; pricingLocked?: boolean; reserveCertificateLine?: boolean }) {
   const { execMode, beginSave, endSave } = useExecMode();
   const [active, setActive] = useState(product.active ?? true);
   const [priceDraft, setPriceDraft] = useState(String(product.sizes[0]?.priceUsd ?? ""));
+  const certifiedTile = isCertifiedTile(product, pricingLocked);
+  const certificateLine = reserveCertificateLine || certifiedTile;
 
   async function patchProduct(patch: Record<string, unknown>): Promise<boolean> {
     beginSave();
@@ -130,6 +137,7 @@ export function ProductCard({ product, pricingLocked = false }: { product: Produ
 
           <div className="mt-auto pt-4">
             {price && <p className="mb-4 text-sm text-white">{price}</p>}
+            {certificateLine && <p className="-mt-2 mb-4 h-4 leading-4" data-certificate-line>{certifiedTile && <CertificateAvailable tone="dark" className="leading-4" />}</p>}
             {/* A span, not a button: the whole tile is already one link, and a
                 nested interactive element would be invalid and unreachable. */}
             <span className="block border border-gold/50 px-4 py-2.5 text-center text-[11px] uppercase tracking-[0.18em] text-gold transition-colors group-hover:bg-gold group-hover:text-black">

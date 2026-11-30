@@ -56,7 +56,10 @@ export type CoaRecord = {
   lotNumber: string | null; // the VeriCert lot number — not the laboratory's report number; empty until known
   productSlug: string | null;
   compoundName: string | null;
-  sizeLabel: string | null; // the strength, e.g. "10mg"
+  sizeLabel: string | null; // the strength's name when it was chosen, e.g. "10mg" — kept for display; NOT the matching key
+  // The strength's permanent id (product_strengths.id) — THE matching key (certificate connectivity, Phase 1). Survives
+  // a rename. Set from the administrator's existing strength choice; null only where no strength resolves exactly.
+  strengthId: string | null;
   sku: string | null;
   inventoryLot: string | null; // the lot as held in the catalog (products.batch_numbers), once matched
   laboratoryId: string | null;

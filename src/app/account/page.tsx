@@ -21,6 +21,7 @@ import { isOrderingEnabled } from "@/lib/ordering";
 import { strengthStatus } from "@/lib/products/availability";
 import { findStrength } from "@/lib/products/strengths";
 import { DEFAULT_SUBSCRIPTION_SETTINGS } from "@/lib/subscriptions/rules";
+import { getFulfilledLotsForOrders } from "@/lib/orders/lots";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My Account | VeriCert", robots: { index: false, follow: false } };
@@ -63,6 +64,9 @@ export default async function AccountPage() {
     getContent("subscriptions", DEFAULT_SUBSCRIPTION_SETTINGS),
     isOrderingEnabled(),
   ]);
+  // Certificate connectivity (Phase 3): each line's fulfilling VeriCert lot(s), from committed allocations only.
+  // Orders filled before lot tracking have none, and show nothing.
+  const fulfilledLots = await getFulfilledLotsForOrders(orders.map((o) => o.id));
   const subscriptionViews = subscriptions.map((s) => ({
     id: s.id,
     productName: products.find((p) => p.slug === s.productSlug)?.name ?? s.productSlug,
@@ -199,6 +203,37 @@ export default async function AccountPage() {
                     <p className="mt-1 truncate text-xs text-muted/70">
                       {order.items.map((i) => `${i.name} (${i.sizeLabel})`).join(", ")}
                     </p>
+                    {(() => {
+                      // The VeriCert lot(s) each line was filled from; a lot with a published certificate for that
+                      // strength links to its public certificate view, any other shows its number alone.
+                      const byLine = fulfilledLots.get(order.id);
+                      const lines = order.items
+                        .map((item, index) => ({ item, lots: (byLine?.get(index) ?? []).filter((l) => l.vericertLot) }))
+                        .filter((x) => x.lots.length > 0);
+                      if (lines.length === 0) return null;
+                      return (
+                        <ul className="mt-1 space-y-0.5 text-xs text-muted" data-order-lots>
+                          {lines.map(({ item, lots }, i) => (
+                            <li key={i}>
+                              {item.name} ({item.sizeLabel}) · {lots.length === 1 ? "Lot " : "Lots "}
+                              {lots.map((l, j) => (
+                                <span key={l.vericertLot} className="font-mono text-navy">
+                                  {j > 0 && ", "}
+                                  {l.certified ? (
+                                    <Link href={`/lot/${encodeURIComponent(l.vericertLot!)}`} className="inline-block py-1 underline underline-offset-4 hover:text-gold-ink" data-lot-certificate-link>
+                                      {l.vericertLot}
+                                    </Link>
+                                  ) : (
+                                    <span className="inline-block py-1">{l.vericertLot}</span>
+                                  )}
+                                  {lots.length > 1 && ` (${l.quantity})`}
+                                </span>
+                              ))}
+                            </li>
+                          ))}
+                        </ul>
+                      );
+                    })()}
                     {order.status === "shipped" && (order.carrier || order.trackingNumber) && (
                       <p className="mt-1.5 font-mono text-xs text-gold-ink">
                         {order.carrier ? `${order.carrier} · ` : ""}

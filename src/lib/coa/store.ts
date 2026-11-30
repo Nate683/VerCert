@@ -26,6 +26,7 @@ type RecordRow = {
   product_slug: string | null;
   compound_name: string | null;
   size_label: string | null;
+  strength_id: string | null;
   sku: string | null;
   inventory_lot: string | null;
   laboratory_id: string | null;
@@ -83,6 +84,7 @@ function toRecord(r: RecordRow): CoaRecord {
     productSlug: r.product_slug,
     compoundName: r.compound_name,
     sizeLabel: r.size_label,
+    strengthId: r.strength_id ?? null,
     sku: r.sku,
     inventoryLot: r.inventory_lot,
     laboratoryId: r.laboratory_id,
@@ -137,6 +139,7 @@ const COLUMNS: Record<string, string> = {
   productSlug: "product_slug",
   compoundName: "compound_name",
   sizeLabel: "size_label",
+  strengthId: "strength_id",
   sku: "sku",
   inventoryLot: "inventory_lot",
   laboratoryId: "laboratory_id",

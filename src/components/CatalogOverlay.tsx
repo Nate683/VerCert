@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { matchPublicCompounds, usd, type PublicCompound } from "@/lib/catalog-public";
 import { usePublicCatalog } from "@/lib/use-public-catalog";
+import { CertificateAvailable } from "./CertificateAvailable";
 
 // THE "View All Compounds & Prices" overlay (Visual Package 3): one implementation, opened from every entry point —
 // the desktop and mobile header searches and the registration page's "VIEW COMPOUNDS & PRICES" button.
@@ -172,6 +173,7 @@ function CompoundList({ compounds, onClose, onChoose }: { compounds: PublicCompo
                 {c.strengths.map((s) => (
                   <Link key={s.label} href="/register" onClick={choose} className="whitespace-nowrap py-0.5 text-[12px] text-muted transition-colors hover:text-navy" data-list-strength>
                     {s.label} <span className="ml-1 font-semibold text-gold-ink" data-list-price><Price price={s.price} /></span>
+                    {s.certified && <CertificateAvailable className="ml-2" />}
                   </Link>
                 ))}
               </span>

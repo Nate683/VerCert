@@ -163,7 +163,11 @@ export type InventoryLot = {
   createdAt: string;
   createdBy: string;
   /** Certificates on file for this lot's VeriCert lot number (read-only; never created or published from here). */
-  certificates: { id: string; labReportId: string | null; approvalStatus: string | null; publicVisibility: string | null; isTest: boolean }[];
+  certificates: { id: string; labReportId: string | null; approvalStatus: string | null; publicVisibility: string | null; isTest: boolean; published: boolean; sameStrength: boolean }[];
+  /** Certificate connectivity (Phase 5): a PUBLISHED certificate exists for this strength + VeriCert lot number. */
+  certified: boolean;
+  /** Why this lot can't be released now (the database enforces it too: vc_lot_update), or null. Never set on a released lot. */
+  releaseBlock: string | null;
 };
 
 // --- Reservations (Stage 3) ---

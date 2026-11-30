@@ -17,6 +17,14 @@ import { randomUUID } from "crypto";
 const BASE = "http://localhost:3300";
 const pool = new pg.Pool({ host: "127.0.0.1", port: 5491, user: "demo", password: "demo", database: "demo", max: 30 });
 const q = async (t, p = []) => (await pool.query(t, p)).rows;
+
+// Certificate connectivity (Phase 5): a lot is released only with a PUBLISHED certificate for its strength + VeriCert lot
+// number, so a test that releases a lot first publishes a local test certificate for it (local test DB only).
+async function publishTestCertificate(strengthId, lot) {
+  await q(`INSERT INTO coa_records (id, lot_number, strength_id, product_slug, size_label, approval_status, public_visibility, published_at, is_test, created_at, created_by, updated_at, updated_by)
+           SELECT gen_random_uuid()::text, $2, s.id, s.product_slug, s.label, 'approved', 'public', now()::text, false, now()::text, 'local-test', now()::text, 'local-test'
+             FROM product_strengths s WHERE s.id = $1 ON CONFLICT DO NOTHING`, [strengthId, lot]);
+}
 const one = async (t, p) => (await q(t, p))[0];
 let pass = 0, fail = 0; const failures = [];
 const check = (name, ok, detail = "") => { if (ok) pass++; else { fail++; failures.push(name); } console.log(`${ok ? "PASS" : "FAIL"}  [S2] ${name}${detail ? `  — ${detail}` : ""}`); };
@@ -121,6 +129,7 @@ const recon = (await detail(A.id)).lots.find((l) => l.kind === "reconciliation")
   const E = await strength("EPITHALON-10MG");
   const r = await api(`/api/executive/inventory/${E.id}/lots`, { method: "POST", cookie: COMMAND, body: { quantity: 6, vericertLotNumber: "VC-EPI-1", idempotencyKey: randomUUID() } });
   const lotId = r.data.result.lot_id;
+  await publishTestCertificate(E.id, "VC-EPI-1");
   await api(`/api/executive/lots/${lotId}`, { method: "PATCH", cookie: COMMAND, body: { testingStatus: "passed", releaseStatus: "approved", idempotencyKey: randomUUID() } });
   const th = await api(`/api/executive/inventory/${E.id}/threshold`, { method: "PUT", cookie: COMMAND, body: { threshold: 6, idempotencyKey: randomUUID() } });
   const level = async () => (await detail(E.id)).row.level;

@@ -73,7 +73,9 @@ async function context() {
     sizeStatuses: Object.fromEntries(p.sizes.map((s) => [s.label, strengthStatus(p, s)])),
     active: p.active !== false,
   }));
-  return { products: productInfo, criteria, labs, records, lots };
+  // Each product's strengths with their permanent ids, to record the id of the strength an administrator chooses.
+  const strengths = new Map(products.map((p) => [p.slug, p.sizes.filter((s) => s.id).map((s) => ({ id: s.id!, label: s.label }))]));
+  return { products: productInfo, strengths, criteria, labs, records, lots };
 }
 type Ctx = Awaited<ReturnType<typeof context>>;
 
@@ -156,6 +158,11 @@ function derive(record: CoaRecord, patch: RecordPatch, ctx: Ctx): RecordPatch {
   if ("productSlug" in patch || "sizeLabel" in patch) {
     out.compoundName = product?.name ?? null;
     out.sku = product && next.sizeLabel ? `${product.slug}-${next.sizeLabel}`.toUpperCase().replace(/\s+/g, "") : null;
+    // Certificate connectivity, Phase 1: the permanent id of the strength the administrator chose (an exact name match
+    // within the product — never guessed). The name stays populated for display and history; the id is the matching
+    // key on every customer-facing path, so a later rename of the strength doesn't detach the certificate.
+    const matches = product && next.sizeLabel ? (ctx.strengths.get(product.slug) ?? []).filter((s) => s.label === next.sizeLabel) : [];
+    out.strengthId = matches.length === 1 ? matches[0].id : null;
   }
   if ("productSlug" in patch || "lotNumber" in patch) {
     out.inventoryLot = product && next.lotNumber ? product.batchNumbers.find((b) => norm(b) === norm(next.lotNumber)) ?? null : null;

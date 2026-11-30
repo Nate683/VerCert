@@ -87,7 +87,8 @@ const vs = await api("/api/verify/search?q=BPC");
 check("certificates: public verify search responds", vs.status === 200, String(vs.status));
 const lotPage = await fetch(`${BASE}/lot/NO-SUCH-LOT`);
 check("certificates: an unknown lot page renders its not-verified message (200, unchanged since 7161af7)", lotPage.status === 200, String(lotPage.status));
-const coaUnchanged = await one("SELECT count(*)::int AS n FROM coa_records");
+// Excludes the local test certificates other suites publish as Phase 5 fixtures (created_by 'local-test').
+const coaUnchanged = await one("SELECT count(*)::int AS n FROM coa_records WHERE created_by <> 'local-test'");
 check("certificates: Stage 3 created no certificate records", coaUnchanged.n === 0);
 
 // --- authentication ---

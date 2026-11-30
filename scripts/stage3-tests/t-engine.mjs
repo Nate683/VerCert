@@ -5,6 +5,14 @@ import pg from "pg";
 import { randomUUID } from "crypto";
 const pool = new pg.Pool({ host: "127.0.0.1", port: 5491, user: "demo", password: "demo", database: "demo", max: 30 });
 const q = async (text, params = []) => (await pool.query(text, params)).rows;
+
+// Certificate connectivity (Phase 5): a lot is released only with a PUBLISHED certificate for its strength + VeriCert lot
+// number, so a test that releases a lot first publishes a local test certificate for it (local test DB only).
+async function publishTestCertificate(strengthId, lot) {
+  await q(`INSERT INTO coa_records (id, lot_number, strength_id, product_slug, size_label, approval_status, public_visibility, published_at, is_test, created_at, created_by, updated_at, updated_by)
+           SELECT gen_random_uuid()::text, $2, s.id, s.product_slug, s.label, 'approved', 'public', now()::text, false, now()::text, 'local-test', now()::text, 'local-test'
+             FROM product_strengths s WHERE s.id = $1 ON CONFLICT DO NOTHING`, [strengthId, lot]);
+}
 const one = async (text, params) => (await q(text, params))[0];
 let pass = 0, fail = 0;
 const results = [];
@@ -29,7 +37,11 @@ const sellable = async (sid) => Number((await one(
 async function receive(sid, qty, { approve = true, receivedAt } = {}) {
   const r = await one("SELECT vc_lot_receive($1, $2, 'MFR-' || $3, NULL, $4, NULL, NULL, NULL, 'test:engine', $3) AS r", [sid, qty, randomUUID().slice(0, 8), receivedAt ?? null]);
   const id = r.r.lot_id;
-  if (approve) await q("SELECT vc_lot_update($1, 'approved', 'passed', NULL, $3, NULL, NULL, NULL, NULL, 'test:engine', $2)", [id, randomUUID(), `VC-ENG-${randomUUID().slice(0, 8)}`]);
+  if (approve) {
+    const vc = `VC-ENG-${randomUUID().slice(0, 8)}`;
+    await publishTestCertificate(sid, vc);
+    await q("SELECT vc_lot_update($1, 'approved', 'passed', NULL, $3, NULL, NULL, NULL, NULL, 'test:engine', $2)", [id, randomUUID(), vc]);
+  }
   return id;
 }
 const customer = JSON.stringify({ firstName: "T", lastName: "E", email: "engine@example.invalid", address: "1 St", city: "X", state: "TX", postalCode: "75001", country: "US" });
@@ -88,6 +100,8 @@ const S4 = await strength("TESAMORELIN-10MG");
   const d4 = await throws(() => q("SELECT vc_lot_update($1, 'approved', 'passed', NULL, NULL, NULL, NULL, NULL, 'tested and passed in full', 'test:engine', $2)", [pending, randomUUID()]), /without a VeriCert lot number/);
   check("D4: a lot without a VeriCert lot number can't be approved, even after passing testing", d4.ok, d4.msg);
   check("D4: …and it stays unapproved (still quarantined)", (await lot(pending)).release_status === "quarantined");
+  // Phase 5: with its certificate published, the untested lot reaches the (unchanged) justification check.
+  await publishTestCertificate(S1.id, "VC-ENG-X");
   const t2 = await throws(() => q("SELECT vc_lot_update($1, 'approved', 'untested', NULL, 'VC-ENG-X', NULL, NULL, NULL, 'short', 'test:engine', $2)", [pending, randomUUID()]), /justification/);
   check("approving an untested lot without a justification is refused", t2.ok, t2.msg);
   const t3 = await throws(() => q("SELECT vc_lot_update($1, 'approved', 'failed', NULL, NULL, NULL, NULL, NULL, 'long enough reason here', 'test:engine', $2)", [pending, randomUUID()]), /failed testing/);
@@ -95,10 +109,10 @@ const S4 = await strength("TESAMORELIN-10MG");
   await q("SELECT vc_lot_update($1, 'rejected', 'failed', NULL, NULL, NULL, NULL, NULL, 'failed purity', 'test:engine', $2)", [pending, randomUUID()]);
   check("a rejected lot is excluded", (await sellable(S1.id)) === 0);
   const recon = await one("SELECT id FROM inventory_lots WHERE strength_id = $1 AND kind = 'reconciliation'", [S1.id]);
-  const t4 = await throws(() => q("SELECT vc_lot_update($1, 'approved', NULL, NULL, 'VC-RECON-X', NULL, NULL, NULL, 'ok', 'test:engine', $2)", [recon.id, randomUUID()]), /justification/);
-  check("approving the reconciliation lot needs a written justification", t4.ok, t4.msg);
-  const t4b = await throws(() => q("SELECT vc_lot_update($1, 'approved', NULL, NULL, NULL, NULL, NULL, NULL, 'a long written justification', 'test:engine', $2)", [recon.id, randomUUID()]), /without a VeriCert lot number/);
-  check("D4: the reconciliation lot can't be approved without a VeriCert lot number either, even with a justification", t4b.ok, t4b.msg);
+  const t4 = await throws(() => q("SELECT vc_lot_update($1, 'approved', NULL, NULL, 'VC-RECON-X', NULL, NULL, NULL, 'ok', 'test:engine', $2)", [recon.id, randomUUID()]), /reconciliation lot/);
+  check("Phase 5: the reconciliation lot can never be released (refused before the justification check)", t4.ok, t4.msg);
+  const t4b = await throws(() => q("SELECT vc_lot_update($1, 'approved', NULL, NULL, NULL, NULL, NULL, NULL, 'a long written justification', 'test:engine', $2)", [recon.id, randomUUID()]), /reconciliation lot/);
+  check("Phase 5: …not even with a written justification (refused before the D4 check)", t4b.ok, t4b.msg);
 }
 
 // 3. FIFO across lots, reservation bookkeeping

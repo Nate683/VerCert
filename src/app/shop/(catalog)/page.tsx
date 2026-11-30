@@ -2,6 +2,7 @@ import { listProducts } from "@/lib/products";
 import { toStorefrontProduct } from "@/lib/products/storefront";
 import { withStock } from "@/lib/inventory";
 import { withCertifiedPurity } from "@/lib/products/certified-purity";
+import { withCertifiedStrengths } from "@/lib/coa/public";
 import { ShopClient } from "./ShopClient";
 import { buildMetadata } from "@/lib/seo";
 import { requireCustomerForPage } from "@/lib/users/current-user";
@@ -24,7 +25,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   const urlQuery = typeof q === "string" ? q : "";
   // Signed-in only; a session signed out by a password change goes to /register like a visitor with none.
   await requireCustomerForPage(urlQuery ? `/shop?${new URLSearchParams({ q: urlQuery })}` : "/shop");
-  const products = await listProducts().then(withStock).then(withCertifiedPurity);
+  const products = await listProducts().then(withStock).then(withCertifiedPurity).then(withCertifiedStrengths);
 
   return (
     <div className="mx-auto max-w-7xl px-6 py-20 lg:px-10">

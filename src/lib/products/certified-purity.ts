@@ -1,18 +1,14 @@
-import { lotKey, publishedLotKeys } from "@/lib/coa/public";
 import type { Product } from "@/lib/types";
 
-// Server-only. A purity figure reaches a customer only with a certificate behind it: an approved, published
-// certificate record (COA verification system, lib/coa) for the lot they would receive — the product's first
-// listed lot, which orders are filled from. Without one the figure is removed here, before the product leaves the
-// server, so it isn't in the page source either. The stored value is left alone and the executive portal still
-// shows it. Owner's rule, November 5 2026; the certificate source moved to the verification records in November.
-export async function withCertifiedPurity<T extends Pick<Product, "slug" | "purityPercent" | "batchNumbers">>(
-  products: T[]
-): Promise<T[]> {
-  if (!products.some((p) => p.purityPercent !== null)) return products;
-  const certified = await publishedLotKeys();
-  return products.map((p) => {
-    const lot = p.batchNumbers[0];
-    return p.purityPercent !== null && !(lot && certified.has(lotKey(p.slug, lot))) ? { ...p, purityPercent: null } : p;
-  });
+// Server-only. A purity figure reaches a customer only as the laboratory's figure on the published certificate for the
+// exact lot they would receive (owner's rule, November 5 2026; certificate connectivity, November 27 2026).
+//
+// Certification is a fact about one lot of one strength, so a compound-level purity figure can never be supported:
+// every list, card, search result and cart line therefore carries NO purity figure. The product page shows the
+// certified figure per selected strength, read from the published certificate for that strength's next lot
+// (lib/coa/public.ts strengthCertificates) — never this product field. The stored product value (typed in the
+// executive portal) is left alone and the portal still shows it; it is removed here, before the product leaves the
+// server, so it isn't in the page source either.
+export async function withCertifiedPurity<T extends Pick<Product, "purityPercent">>(products: T[]): Promise<T[]> {
+  return products.map((p) => (p.purityPercent === null ? p : { ...p, purityPercent: null }));
 }

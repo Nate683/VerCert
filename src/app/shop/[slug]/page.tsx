@@ -3,12 +3,14 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getProductBySlug, isOnSale, listProducts, pricedSizes } from "@/lib/products";
 import { toStorefrontProduct } from "@/lib/products/storefront";
-import { lotKey, publishedLotKeys } from "@/lib/coa/public";
+import { strengthCertificates, withCertifiedStrengths } from "@/lib/coa/public";
 import { ProductCard } from "@/components/ProductCard";
+import { isCertifiedTile } from "@/lib/products/certificate-tile";
 import { RecentlyViewed } from "@/components/RecentlyViewed";
 import { RecordProductView } from "@/components/RecordProductView";
 import { AddToCartPanel } from "./AddToCartPanel";
 import { StrengthGallery, StrengthProvider } from "./StrengthSelection";
+import { CertifiedPurityBadge, CertifiedPuritySpec, StrengthCertificatePanel } from "./StrengthCertificate";
 import { resolveStrength, strengthKey } from "@/lib/products/strengths";
 import { buildMetadata } from "@/lib/seo";
 import { productImageSources } from "@/lib/products/images";
@@ -72,19 +74,18 @@ export default async function ProductDetailPage({
   // The full catalog (inactive included) feeds certified purity; the related rail below uses only on-sale products.
   const [found, fullCatalog] = await Promise.all([getProductBySlug(slug), listProducts({ includeInactive: true })]);
   if (!found || !isOnSale(found)) notFound();
-  // Purity is kept only where an uploaded certificate backs it (certified-purity.ts).
+  // The product's typed purity never reaches the page (certified-purity.ts); the certified figure comes per strength below.
   const [certifiedFound, ...catalog] = await withCertifiedPurity([found, ...fullCatalog]);
-  const [product, ...allProducts] = await withStock([certifiedFound, ...catalog.filter(isOnSale)]);
+  const [product, ...allProducts] = await withStock([certifiedFound, ...catalog.filter(isOnSale)]).then(withCertifiedStrengths);
   // A blend's composition, per strength, from its structured records (blend_compositions / blend_components). A
   // strength without one gets no composition section at all.
   const blendCompositions = await getPublicCompositions(product.sizes.map((s) => s.id).filter((id): id is string => Boolean(id)));
-  const [subscriptionSettings, orderingEnabled, publishedLots] = await Promise.all([
+  // Certificate connectivity (Phase 2): per strength, the published certificate for the lot it would ship from next.
+  const [subscriptionSettings, orderingEnabled, certificates] = await Promise.all([
     getContent("subscriptions", DEFAULT_SUBSCRIPTION_SETTINGS),
     isOrderingEnabled(),
-    publishedLotKeys(),
+    strengthCertificates(product),
   ]);
-  // A lot links to its permanent page only once it has a published certificate.
-  const hasCertificate = (lot: string) => publishedLots.has(lotKey(product.slug, lot));
 
   // Related = same category first, then anything else, so the rail is never
   // short on a thin category.
@@ -94,17 +95,20 @@ export default async function ProductDetailPage({
   ].slice(0, 4);
 
   // Unset values are left out entirely rather than shown as 0 or blank.
-  const purity = formatPurity(product.purityPercent);
-  const specs = [
+  // Purity is not a product property here: it is the laboratory's figure for the selected strength's shipping lot,
+  // rendered client-side with the strength (CertifiedPuritySpec), in the same place in the list as before.
+  const present = (spec: { label: string; value: string | null }): spec is { label: string; value: string } => spec.value !== null;
+  const specsBefore = [
     { label: "CAS Number", value: specText(product.casNumber) },
     { label: "Molecular Formula", value: specText(product.molecularFormula) },
     { label: "Molecular Weight", value: specText(product.molecularWeight) },
-    { label: "Purity", value: purity },
+  ].filter(present);
+  const specsAfter = [
     { label: "Sequence / Form", value: specText(product.sequenceOrForm) },
     { label: "Storage", value: specText(product.storage) },
-  ].filter((spec): spec is { label: string; value: string } => spec.value !== null);
+  ].filter(present);
+  const anyCertifiedPurity = Object.values(certificates).some((c) => formatPurity(c.purityPercent));
 
-  const primaryBatch = product.batchNumbers[0];
   const prices = pricedSizes(product).map((s) => s.priceUsd);
 
   // Strengths (Stage 1). What the browser gets: active, priced strengths only, no cost, no raw dates.
@@ -113,6 +117,7 @@ export default async function ProductDetailPage({
   // ?strength= names one (label form, id or SKU); anything invalid, outdated or deactivated opens the default:
   // the first In Stock strength, else the first strength.
   const initialStrength = resolveStrength(storefront, strengths, strengthParamValue)!;
+  const purity = formatPurity(certificates[strengthKey(initialStrength)]?.purityPercent);
   // Each strength's estimated-availability line, decided here per request against US Central's date.
   const estimatedLabels = Object.fromEntries(
     pricedSizes(product).map((s) => [strengthKey(s), strengthEstimatedLabel(product, s)])
@@ -203,27 +208,10 @@ export default async function ProductDetailPage({
           )}
           <h1 className="mt-3 font-serif text-4xl text-navy">{product.name}</h1>
 
-          {(purity || primaryBatch) && (
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              {purity && <span className="purity-badge">{purity} Purity</span>}
-              {primaryBatch &&
-                // Orders are filled from the first listed batch (api/orders),
-                // so this is the lot the customer receives. It links to the
-                // lot's certificate page once one is published.
-                (hasCertificate(primaryBatch) ? (
-                  <Link
-                    href={`/lot/${encodeURIComponent(primaryBatch)}`}
-                    className="inline-block py-1.5 text-xs text-muted underline-offset-4 hover:underline"
-                  >
-                    You&apos;ll receive lot <span className="text-navy">{primaryBatch}</span>
-                  </Link>
-                ) : (
-                  <span className="inline-block py-1.5 text-xs text-muted">
-                    You&apos;ll receive lot <span className="text-navy">{primaryBatch}</span>
-                  </span>
-                ))}
-            </div>
-          )}
+          {/* The laboratory's purity for the selected strength's shipping lot — nothing when there is no published certificate. */}
+          <div className="mt-4 flex flex-wrap items-center gap-3 empty:hidden">
+            <CertifiedPurityBadge certificates={certificates} />
+          </div>
 
           <p className="mt-5 text-sm leading-relaxed text-muted">{product.summary}</p>
 
@@ -244,59 +232,23 @@ export default async function ProductDetailPage({
             />
           </div>
 
-          <section aria-labelledby="coa-heading" className="mt-8 border border-hairline bg-surface p-5">
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 id="coa-heading" className="text-xs uppercase tracking-[0.25em] text-gold-ink">
-                Certificate of Analysis
-              </h2>
-              <Link
-                href="/how-we-test"
-                className="text-[11px] uppercase tracking-[0.15em] text-muted underline-offset-4 transition-colors hover:text-gold-ink hover:underline"
-              >
-                How we test →
-              </Link>
-            </div>
-            <p className="mt-2 text-xs leading-relaxed text-muted">
-              Each lot will be tested independently. Once certificates are
-              published, match the number on your vial label to pull its
-              certificate.
-            </p>
-            {product.batchNumbers.length > 0 ? (
-              <ul className="mt-4 space-y-2">
-                {product.batchNumbers.map((batch) => (
-                  <li key={batch}>
-                    {hasCertificate(batch) ? (
-                      <Link
-                        href={`/lot/${encodeURIComponent(batch)}`}
-                        className="flex items-center justify-between border border-hairline bg-paper px-4 py-3 text-sm text-muted transition-colors hover:border-gold hover:text-gold-ink"
-                      >
-                        <span>{batch}</span>
-                        <span className="text-xs uppercase tracking-[0.15em]">View COA →</span>
-                      </Link>
-                    ) : (
-                      <span className="block border border-hairline bg-paper px-4 py-3 text-sm text-muted">{batch}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-4 text-xs text-muted">Certificates are published as each lot clears testing.</p>
-            )}
-          </section>
+          <StrengthCertificatePanel productName={product.name} certificates={certificates} />
 
-          {specs.length > 0 && (
+          {(specsBefore.length > 0 || specsAfter.length > 0 || anyCertifiedPurity) && (
             <dl className="mt-10 divide-y divide-hairline border-y border-hairline">
-              {specs.map((spec) => (
-                <div
-                  key={spec.label}
-                  className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:justify-between"
-                >
-                  {/* Label and value both in the COA headings' gold-ink (5.31:1 on this
-                      white ground); the value in the body font like the rest of the page. */}
+              {/* Label and value both in the COA headings' gold-ink (5.31:1 on this
+                  white ground); the value in the body font like the rest of the page. */}
+              {specsBefore.map((spec) => (
+                <div key={spec.label} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:justify-between">
                   <dt className="text-xs uppercase tracking-[0.15em] text-gold-ink">{spec.label}</dt>
-                  <dd className="text-sm text-gold-ink sm:text-right">
-                    {spec.value}
-                  </dd>
+                  <dd className="text-sm text-gold-ink sm:text-right">{spec.value}</dd>
+                </div>
+              ))}
+              <CertifiedPuritySpec certificates={certificates} />
+              {specsAfter.map((spec) => (
+                <div key={spec.label} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:justify-between">
+                  <dt className="text-xs uppercase tracking-[0.15em] text-gold-ink">{spec.label}</dt>
+                  <dd className="text-sm text-gold-ink sm:text-right">{spec.value}</dd>
                 </div>
               ))}
             </dl>
@@ -329,7 +281,7 @@ export default async function ProductDetailPage({
           </div>
           <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {related.map((item) => (
-              <ProductCard key={item.slug} product={toStorefrontProduct(item)} />
+              <ProductCard key={item.slug} product={toStorefrontProduct(item)} reserveCertificateLine={related.some((r) => isCertifiedTile(r))} />
             ))}
           </div>
         </section>

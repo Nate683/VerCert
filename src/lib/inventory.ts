@@ -263,7 +263,7 @@ type LotDb = {
   vericert_lot_number: string | null; received_quantity: number | string; physical_quantity: number | string; reserved_quantity: number | string;
   received_at: string; manufactured_on: string | null; expires_on: string | null; testing_status: LotTestingStatus; release_status: LotReleaseStatus;
   release_changed_at: string | null; release_changed_by: string | null; release_reason: string | null; notes: string | null;
-  version: number | string; eligible: boolean | string; created_at: string; created_by: string; certificates: string | null;
+  version: number | string; eligible: boolean | string; created_at: string; created_by: string; certificates: string | null; certified: boolean | string;
 };
 const toLot = (l: LotDb): InventoryLot => ({
   id: l.id, lotCode: l.lot_code, strengthId: l.strength_id, sku: l.sku, kind: l.kind, manufacturerLot: l.manufacturer_lot,
@@ -273,20 +273,55 @@ const toLot = (l: LotDb): InventoryLot => ({
   releaseChangedBy: l.release_changed_by, releaseReason: l.release_reason, notes: l.notes, version: Number(l.version),
   eligible: bool(l.eligible), createdAt: l.created_at, createdBy: l.created_by,
   certificates: l.certificates ? JSON.parse(l.certificates) : [],
+  certified: bool(l.certified),
+  releaseBlock: releaseBlock(l),
 });
+
+// Certificate connectivity (Phase 5): the reason a lot can't be released, in the same terms as the database refusal
+// (vc_lot_update), so the Executive Office can say it before anyone tries. A released lot never has one.
+function releaseBlock(l: LotDb): string | null {
+  if (l.release_status === "approved") return null;
+  if (l.kind === "reconciliation") return "Can't be released: this is a reconciliation lot (recorded quantities never received as a real lot). Receive the stock into a lot with its VeriCert lot number.";
+  if (!l.vericert_lot_number) return "Can't be released yet: enter its VeriCert lot number, then publish the certificate for that lot and strength in Certificates.";
+  if (!bool(l.certified)) return `Can't be released: there is no published certificate for VeriCert lot ${l.vericert_lot_number} (${l.sku}). Publish the certificate for this lot and strength in Certificates first.`;
+  return null;
+}
 
 // A strength's lots in FIFO order, each with the certificate records filed under its VeriCert lot number (read only).
 export async function listLots(strengthId: string): Promise<InventoryLot[]> {
   const rows = await query<LotDb>(
     `SELECT l.*, vc_lot_eligible(l.release_status, l.testing_status, l.expires_on) AS eligible,
             (SELECT json_agg(json_build_object('id', r.id, 'labReportId', r.lab_report_id, 'approvalStatus', r.approval_status,
-                                               'publicVisibility', r.public_visibility, 'isTest', COALESCE(r.is_test, false)) ORDER BY r.created_at)::text
+                                               'publicVisibility', r.public_visibility, 'isTest', COALESCE(r.is_test, false),
+                                               'published', (r.approval_status = 'approved' AND r.public_visibility = 'public' AND r.published_at IS NOT NULL AND NOT COALESCE(r.is_test, false)),
+                                               'sameStrength', r.strength_id IS NOT DISTINCT FROM l.strength_id) ORDER BY r.created_at)::text
                FROM coa_records r
-              WHERE l.vericert_lot_number IS NOT NULL AND upper(r.lot_number) = upper(l.vericert_lot_number) AND r.deleted_at IS NULL) AS certificates
+              WHERE l.vericert_lot_number IS NOT NULL AND upper(r.lot_number) = upper(l.vericert_lot_number) AND r.deleted_at IS NULL) AS certificates,
+            -- Exactly the release rule in vc_lot_update (certificate connectivity, Phase 5).
+            EXISTS (SELECT 1 FROM coa_records r WHERE r.strength_id = l.strength_id AND l.vericert_lot_number IS NOT NULL
+                       AND upper(trim(r.lot_number)) = upper(trim(l.vericert_lot_number)) AND r.approval_status = 'approved'
+                       AND r.public_visibility = 'public' AND r.published_at IS NOT NULL AND r.deleted_at IS NULL AND NOT r.is_test) AS certified
        FROM inventory_lots l WHERE l.strength_id = $1 ORDER BY l.received_at, l.id`,
     [strengthId]
   );
   return rows.map(toLot);
+}
+
+// The lot each strength would ship from next (certificate connectivity, owner decision 1: "what would actually ship"):
+// exactly the allocation order of vc_allocate_locked — eligible lots (vc_lot_eligible) with units not held by a
+// reservation, oldest received first, then id. strengthId → that lot's VeriCert lot number (null if it has none).
+// A strength with nothing sellable has no entry. Read-only; `strengthIds` omitted = every strength.
+export async function nextFifoLots(strengthIds?: string[]): Promise<Map<string, string | null>> {
+  const rows = await query<{ strength_id: string; vericert_lot_number: string | null }>(
+    `SELECT DISTINCT ON (l.strength_id) l.strength_id, l.vericert_lot_number
+       FROM inventory_lots l
+      WHERE vc_lot_eligible(l.release_status, l.testing_status, l.expires_on)
+        AND l.physical_quantity - l.reserved_quantity > 0
+        ${strengthIds ? "AND l.strength_id = ANY($1)" : ""}
+      ORDER BY l.strength_id, l.received_at, l.id`,
+    strengthIds ? [strengthIds] : []
+  );
+  return new Map(rows.map((r) => [r.strength_id, r.vericert_lot_number]));
 }
 
 export async function getLot(lotId: string): Promise<InventoryLot | null> {
