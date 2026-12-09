@@ -29,7 +29,10 @@ function ShieldCheckIcon() {
   );
 }
 
-export function CertificateActions({ report }: { report: Pick<PublicReport, "pdfUrl" | "verificationUrl" | "laboratoryName"> }) {
+// Phase 1 (owner decision 12): when the independent record is unavailable — a laboratory domain withdrawn for security —
+// the report says so instead of silently losing the button; the original PDF stays available. Final wording and styling
+// belong to Phase 2.
+export function CertificateActions({ report }: { report: Pick<PublicReport, "pdfUrl" | "verificationUrl" | "laboratoryName" | "verificationAvailable"> }) {
   const lab = report.laboratoryName ?? "the laboratory";
   return (
     <div className="flex flex-wrap gap-2">
@@ -52,6 +55,11 @@ export function CertificateActions({ report }: { report: Pick<PublicReport, "pdf
           <ShieldCheckIcon />
           Verify with {lab}
         </a>
+      )}
+      {!report.verificationUrl && report.verificationAvailable === false && (
+        <span className="inline-flex min-h-11 flex-1 basis-52 items-center justify-center px-2 text-center text-xs text-muted" data-verification-unavailable>
+          Independent verification with {lab} is currently unavailable.
+        </span>
       )}
     </div>
   );

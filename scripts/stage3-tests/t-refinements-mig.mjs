@@ -34,23 +34,31 @@ const fp = () => withDb(async (c) => (await c.query(`SELECT
   (SELECT to_regclass('public.blend_compositions') IS NOT NULL) AS applied`)).rows[0]);
 const sameExceptApplied = (a, b) => JSON.stringify({ ...a, applied: null }) === JSON.stringify({ ...b, applied: null });
 
+// The production catalog already contains Package 1's own writes, so each run starts from the pre-Package-1 values
+// of the two fields the migration writes (everything else is the current catalog, e.g. TB-4's current name).
+const prePackage1 = () => withDb(async (c) => {
+  await c.query("UPDATE products SET alternate_names = NULL WHERE slug = 'tb-4'");
+  await c.query("UPDATE products SET name = 'CJC-1295 without DAC', alternate_names = NULL WHERE slug = 'cjc-1295-no-dac'");
+});
+
 // --- dry run ---
 snap("restore", "post3");
+await prePackage1();
 const f0 = await fp();
 const dry = local([MIG]);
 const f1 = await fp();
 check("dry run writes nothing", dry.ok && JSON.stringify(f0) === JSON.stringify(f1) && !f1.applied);
 check("dry run lists GLOW in the owner's order: GHK-Cu 50, BPC-157 10, TB-4 10 = 70 mg",
-  /GLOW Blend \(glow-blend, visible\).*declared total 70 mg \(matches the label's amounts\)\s+1\. "GHK-Cu" · product id ghk-cu · 50 mg\s+2\. "BPC-157" · product id bpc-157 · 10 mg\s+3\. "TB-4" · product id tb-4 · 10 mg/.test(dry.out));
+  /GLOW Blend \(glow-blend, visible\).*declared total 70 mg \(matches the label's amounts\)\s+1\. "GHK-Cu" · product id ghk-cu · 50 mg\s+2\. "BPC-157" · product id bpc-157 · 10 mg\s+3\. "TB-4 \(Full Length\)" · product id tb-4 · 10 mg/.test(dry.out));
 check("dry run lists KLOW: GHK-Cu 50, BPC-157 10, TB-4 10, KPV 10 = 80 mg",
-  /KLOW Blend.*declared total 80 mg \(matches the label's amounts\)\s+1\. "GHK-Cu".*50 mg\s+2\. "BPC-157".*10 mg\s+3\. "TB-4" · product id tb-4 · 10 mg\s+4\. "KPV".*10 mg/.test(dry.out));
+  /KLOW Blend.*declared total 80 mg \(matches the label's amounts\)\s+1\. "GHK-Cu".*50 mg\s+2\. "BPC-157".*10 mg\s+3\. "TB-4 \(Full Length\)" · product id tb-4 · 10 mg\s+4\. "KPV".*10 mg/.test(dry.out));
 check("dry run lists CJC/Ipamorelin: CJC-1295 No DAC (hidden, text only) 5 + Ipamorelin 5 = 10 mg",
   /cjc-1295-ipamorelin-blend.*declared total 10 mg \(matches the label's amounts\)\s+1\. ".*" · product id cjc-1295-no-dac · HIDDEN product \(shown as text, no link\) · 5 mg\s+2\. "Ipamorelin" · product id ipamorelin · 5 mg/.test(dry.out));
 check("dry run: TB-500 is never an ingredient", !/product id tb-500/.test(dry.out));
 check("dry run: TB-4 alternate name planned (before null, after [\"TB-4\"])", /BEFORE alternate_names: null\s+AFTER alternate_names: \["TB-4"\]/.test(dry.out));
 check("dry run: no edited policies here → nothing written for them", /no edited policies in this database/.test(dry.out));
 check("dry run lists WOLVERINE: BPC-157 10 + TB-4 10 = 20 mg, matching its strength label 10mg / 10mg",
-  /WOLVERINE Blend \(wolverine-blend, visible\) · strength WOLVERINE-BLEND-10MG\/10MG .* label "10mg \/ 10mg" · declared total 20 mg \(matches the label's amounts\)\s+1\. "BPC-157" · product id bpc-157 · 10 mg\s+2\. "TB-4" · product id tb-4 · 10 mg/.test(dry.out));
+  /WOLVERINE Blend \(wolverine-blend, visible\) · strength WOLVERINE-BLEND-10MG\/10MG .* label "10mg \/ 10mg" · declared total 20 mg \(matches the label's amounts\)\s+1\. "BPC-157" · product id bpc-157 · 10 mg\s+2\. "TB-4 \(Full Length\)" · product id tb-4 · 10 mg/.test(dry.out));
 check("dry run: the old name kept as an alternate name (before null, after [\"CJC-1295 without DAC\"])", /Name of cjc-1295-no-dac:[\s\S]*?BEFORE alternate_names: null\s+AFTER alternate_names: \["CJC-1295 without DAC"\]/.test(dry.out));
 check("dry run: CJC-1295 No DAC rename planned, hidden status kept", /Name of cjc-1295-no-dac:\s+BEFORE "CJC-1295 without DAC" · AFTER "CJC-1295 \(No DAC\)" · slug, visibility \(hidden\)/.test(dry.out));
 check("dry run: only Semax/Selank (hidden) left flagged for completion", /flagged for administrator completion.*: Semax \/ Selank Blend \(hidden\)\s*$/m.test(dry.out) && !/flagged.*WOLVERINE/.test(dry.out));
@@ -104,6 +112,7 @@ check("apply with the edited copy: all three passages replaced, the rest of ever
 
 // --- About: an edited copy in site_content ---
 snap("restore", "post3");
+await prePackage1();
 const OLD_ABOUT = "Access to our full product catalog, pricing, inventory information, and purchasing is reserved for registered research customers, including independent researchers, laboratories, academic institutions, and commercial research organizations.";
 const NEW_ABOUT = "Visitors can view our compound names and public pricing. Registration is required for full product details, inventory availability, and purchasing, and is open to research customers including independent researchers, laboratories, academic institutions, and commercial research organizations.";
 const about = { headline: "Edited headline kept", intro: `First paragraph kept.\n\n${OLD_ABOUT} Certificates of Analysis are available for public verification without requiring an account.`, valuesHeading: "Kept" };
@@ -117,6 +126,7 @@ check("apply with the edited About copy: only that sentence replaced; headline, 
 
 // --- clean apply (no policies row), as production would be without an edited copy ---
 snap("restore", "post3");
+await prePackage1();
 const before = await fp();
 const ok = local([MIG, "--apply"]);
 const after = await fp();
@@ -141,7 +151,7 @@ check("GLOW and KLOW reference TB-4 (tb-4), never TB-500", st.rows.every((r) => 
 check("WOLVERINE stored on its own strength: bpc-157 10, tb-4 10, total 20 (= its label's 10mg / 10mg)", comp("wolverine-blend")?.own && comp("wolverine-blend").total === 20 && parts("wolverine-blend") === "bpc-157:10@0,tb-4:10@1", parts("wolverine-blend"));
 check("four blends have compositions; Semax/Selank (hidden) left for the administrator", st.rows.length === 4 && !comp("semax-selank-blend"));
 check("CJC-1295 No DAC renamed to 'CJC-1295 (No DAC)', still hidden, old name kept as its only alternate name", st.cjc.name === "CJC-1295 (No DAC)" && st.cjc.active === false && st.cjc.alternate_names === '["CJC-1295 without DAC"]', JSON.stringify(st.cjc));
-check("TB-4: alternate name added, name untouched; TB-500 untouched and still hidden", st.tb4.alternate_names === '["TB-4"]' && st.tb4.name === "TB-4" && st.tb500.alternate_names === null && st.tb500.active === false);
+check("TB-4: alternate name added, name untouched ('TB-4 (Full Length)'); TB-500 untouched and still hidden", st.tb4.alternate_names === '["TB-4"]' && st.tb4.name === "TB-4 (Full Length)" && st.tb500.alternate_names === null && st.tb500.active === false);
 const again = local([MIG, "--apply"]);
 check("re-running does nothing", /already exists/.test(again.out));
 

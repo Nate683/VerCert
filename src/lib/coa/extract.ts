@@ -18,6 +18,9 @@ import { KNOWN_TESTS } from "./types";
 //    return, for every value, the exact passage it copied it from.
 // 3. A gate accepts a proposed value only if that passage occurs in the extracted text AND the value occurs inside
 //    that passage. Anything else is discarded and reported, so a value the model made up can't reach the record.
+// 3b. A context check (contextCheck) then refuses values whose surrounding words show they belong to something else:
+//    accreditation numbers, label/nominal amounts, specifications/limits, shortened identifiers (Phase 1). A field
+//    left empty and flagged is better than a field filled wrongly.
 // 4. Dates are converted from the printed form only when the format is unambiguous; otherwise the field is left
 //    empty and flagged. Numbers are parsed only from a single printed figure (lib/coa/criteria.ts).
 // A scanned PDF with no text layer gets no extracted values at all — every field is entered by hand.
@@ -88,7 +91,8 @@ const FIELD_LABELS: Record<ExtractField, string> = {
 
 export type Proposal = {
   fields: Partial<Record<ExtractField, { value: string; source: string } | null>>;
-  tests: { name: string; method: string | null; result: string; source: string }[];
+  // limit / status: the reported specification and the laboratory's own status word, when printed with the result.
+  tests: { name: string; method: string | null; result: string; source: string; limit?: string | null; status?: string | null }[];
 };
 
 const squash = (s: string) =>
@@ -147,15 +151,94 @@ export function parsePrintedDate(printed: string): { date: string } | { ambiguou
   return null;
 }
 
-// Status from a printed result, by fixed rules. Anything not clearly one of these is "requires review".
-export function statusFromPrinted(result: string | null): TestStatus {
+// Status from a printed result (and, when printed beside it, the laboratory's own status word), by fixed rules.
+// Anything not clearly one of these is "requires review": a qualitative finding such as "Not detected" or "<0.5 EU/mg"
+// is never turned into a pass by the software — the laboratory's printed status, or the administrator, decides.
+export function statusFromPrinted(result: string | null, reportedStatus: string | null = null): TestStatus {
+  for (const s of [reportedStatus, result]) {
+    if (!s || !s.trim()) continue;
+    const r = squash(s);
+    if (/^(pass|passed|passes|conforms|complies|meets specification|meets spec|within spec(ification)?)\b/.test(r)) return "passed";
+    if (/^(fail|failed|fails|does not conform|does not comply|out of specification|oos)\b/.test(r)) return "failed";
+    if (/^(not tested|not performed|n\/?a|not applicable|not requested)\b/.test(r)) return "not_performed";
+    if (/^(pending|in progress|to follow)\b/.test(r)) return "pending";
+  }
   if (!result || !result.trim()) return "not_performed";
-  const r = squash(result);
-  if (/^(pass|passed|passes|conforms|complies|meets specification|meets spec)\b/.test(r)) return "passed";
-  if (/^(fail|failed|fails|does not conform|does not comply|out of specification|oos)\b/.test(r)) return "failed";
-  if (/^(not tested|not performed|n\/?a|not applicable|not requested)\b/.test(r)) return "not_performed";
-  if (/^(pending|in progress|to follow)\b/.test(r)) return "pending";
   return "requires_review";
+}
+
+// The structured reading of a printed result: one number with its unit and qualifier, when — and only when — the
+// result is exactly that ("<0.5 EU/mg", "99.62 %", "≤ 10 ppm"). "Not detected", ranges and prose give no number.
+export function parseFinding(result: string | null): { numeric: number | null; unit: string | null; qualifier: string | null } {
+  const none = { numeric: null, unit: null, qualifier: null };
+  if (!result) return none;
+  const s = result.normalize("NFKC").trim();
+  if (/^(nd|not detected|none detected|absent|negative)\b/i.test(s)) return { numeric: null, unit: null, qualifier: "ND" };
+  const m = s.match(/^(<=|>=|[<>≤≥])?\s*(\d+(?:\.\d+)?)\s*([A-Za-zµμ%/][A-Za-z0-9µμ%/.\- ]{0,15})?$/);
+  if (!m) return none;
+  const unit = m[3]?.trim() || null;
+  return { numeric: Number(m[2]), unit, qualifier: m[1] ? m[1].replace("<=", "≤").replace(">=", "≥") : null };
+}
+
+// --- Context: a number in the passage is not proof it belongs to the field ------------------------------------------
+//
+// The grounding gate proves a value was copied from the document. This second check looks at the WORDS around it, so
+// the classic misreadings are refused for both the AI and the rules path:
+// - an accreditation certificate number (e.g. "A2LA Certificate #…") is not the laboratory report number or the lot;
+// - a label claim / declared / nominal / client-stated amount is not the measured quantity;
+// - a specification, limit or acceptance value is not the result;
+// - a shortened identifier is not the lot: when the passage holds a longer identifier that begins with the proposed
+//   value, the value is refused as incomplete.
+const ACCREDITATION = /accredit|a2la|iso\s*\/?\s*iec|17025|\bcertificate\s*#|\bcert\.?\s*#|\bscope\b/i;
+// A supplier's / manufacturer's own lot is a different identity from the VeriCert (client) lot.
+const SUPPLIER_LOT = /manufacturer|\bmfg\b|\bmfr\b|supplier|vendor|\bsource\b/i;
+
+// The value must occur in the passage as a whole token — not inside a longer number or identifier ("0 ppm" inside
+// "10 ppm", "VC-12" inside "VC-12.A").
+export function boundedIn(passage: string, value: string): boolean {
+  const p = squash(passage), v = squash(value);
+  const alnum = (c: string | undefined) => Boolean(c && /[a-z0-9]/.test(c));
+  if (!v) return false;
+  for (let i = p.indexOf(v); i >= 0; i = p.indexOf(v, i + 1)) {
+    const prev = p[i - 1], next = p[i + v.length], afterNext = p[i + v.length + 1];
+    // Starts mid-token: "0 ppm" in "10 ppm", "1.5" in "21.5".
+    if (alnum(v[0]) && (alnum(prev) || ((prev === "." || prev === ",") && alnum(p[i - 2])))) continue;
+    // Ends mid-token: "VC-12" in "VC-12.A", "2.1" in "2.15".
+    if (alnum(v[v.length - 1]) && (alnum(next) || ((next === "." || next === "-") && alnum(afterNext)))) continue;
+    return true;
+  }
+  return false;
+}
+const NOMINAL = /label(?:ed|led)?|declared|nominal|claim|target|expected|theoretical|stated|client|labsourced|fill\s*volume/i;
+const SPEC = /spec(?:ification)?s?|limit|acceptance|criteri|required|requirement|\bnlt\b|\bnmt\b|not\s+(?:less|more)\s+than|\bmin(?:imum)?\b|\bmax(?:imum)?\b/i;
+
+function before(source: string, value: string): string {
+  const s = squash(source), v = squash(value);
+  const i = s.indexOf(v);
+  return i < 0 ? s : s.slice(Math.max(0, i - 40), i);
+}
+
+export function contextCheck(field: ExtractField, value: string, source: string): { ok: true } | { ok: false; reason: string } {
+  const lead = before(source, value);
+  if ((field === "labReportId" || field === "lotNumber") && ACCREDITATION.test(lead)) {
+    return { ok: false, reason: "the passage cites an accreditation, not this certificate's own number" };
+  }
+  if (field === "lotNumber" && SUPPLIER_LOT.test(lead)) {
+    return { ok: false, reason: "the passage gives a manufacturer / supplier lot, not the VeriCert (client) lot" };
+  }
+  if (field === "lotNumber" || field === "labReportId") {
+    const v = squash(value);
+    const longer = squash(source).match(/[a-z0-9][a-z0-9.\-]*[a-z0-9]/g)?.find((t) => t !== v && t.startsWith(v) && t.length > v.length);
+    if (longer) return { ok: false, reason: `the passage holds a longer identifier ("${longer}") — the value looks incomplete` };
+  }
+  if (field === "quantityResult" && NOMINAL.test(lead)) {
+    return { ok: false, reason: "the passage gives a label / declared / nominal amount, not the measured quantity" };
+  }
+  // Within the value's own table cell / segment ("…| Specification: ≥98% |…"), not the neighbouring columns.
+  if ((field === "purityResult" || field === "quantityResult") && SPEC.test(lead.split("|").pop() ?? lead)) {
+    return { ok: false, reason: "the value is a specification or limit, not the result" };
+  }
+  return { ok: true };
 }
 
 function testKey(name: string): string {
@@ -190,6 +273,9 @@ export function applyGate(
     const g = groundedIn(text, p.value, p.source);
     if (!g.ok) { report.rejected.push({ field: FIELD_LABELS[field], value: p.value, reason: g.reason }); report.missing.push(FIELD_LABELS[field]); continue; }
     const value = p.value.replace(/\s+/g, " ").trim();
+    const ctx = contextCheck(field, value, p.source);
+    const c = !ctx.ok ? ctx : !boundedIn(p.source, value) ? { ok: false as const, reason: "the value is only part of a longer number or identifier in the passage" } : ctx;
+    if (!c.ok) { report.rejected.push({ field: FIELD_LABELS[field], value, reason: c.reason }); report.missing.push(FIELD_LABELS[field]); continue; }
     if (field === "testedOn" || field === "issuedOn") {
       const d = parsePrintedDate(value);
       if (!d) { report.rejected.push({ field: FIELD_LABELS[field], value, reason: "not a date format the system reads without guessing" }); report.missing.push(FIELD_LABELS[field]); continue; }
@@ -210,10 +296,25 @@ export function applyGate(
     const g = groundedIn(text, t.result, t.source);
     const n = groundedIn(text, t.name, t.source);
     if (!g.ok || !n.ok) { report.rejected.push({ field: `test "${t.name}"`, value: t.result, reason: !n.ok ? n.reason : (g as { reason: string }).reason }); continue; }
+    if (!boundedIn(t.source, t.result)) { report.rejected.push({ field: `test "${t.name}"`, value: t.result, reason: "the result is only part of a longer number in the passage" }); continue; }
     const key = testKey(t.name);
-    if (key === "purity" || /purity|hplc/.test(squash(t.name))) continue; // purity is its own field
+    if (key === "purity" || /purity|hplc|quantity|content|assay/.test(squash(t.name))) continue; // their own fields
     if (tests.some((x) => x.key === key)) continue;
-    tests.push({ key, name: KNOWN_TESTS.find((k) => k.key === key)?.name ?? t.name.trim(), method: t.method?.trim() || null, result: t.result.trim(), status: statusFromPrinted(t.result) });
+    // The reported limit and status word are only kept when they too are in the quoted passage.
+    const limit = t.limit && groundedIn(text, t.limit, t.source).ok ? t.limit.trim() : null;
+    const reportedStatus = t.status && groundedIn(text, t.status, t.source).ok ? t.status.trim() : null;
+    const result = t.result.trim();
+    tests.push({
+      key,
+      name: KNOWN_TESTS.find((k) => k.key === key)?.name ?? t.name.trim(),
+      method: t.method?.trim() || null,
+      result,
+      status: statusFromPrinted(result, reportedStatus),
+      ...parseFinding(result),
+      limit,
+      reportedStatus,
+      source: t.source,
+    });
   }
   for (const k of KNOWN_TESTS) if (!tests.some((t) => t.key === k.key)) report.notes.push(`${k.name}: not on the certificate (recorded as not performed only if you add it).`);
   if (!hasTextLayer) report.notes.push("The PDF has no readable text layer (it may be a scan). Nothing was extracted; enter every field from the PDF.");
@@ -226,12 +327,16 @@ export function applyGate(
 // configured, and as a cross-check. Every match is taken from the text itself, then passed through the same gate.
 export function proposeByRules(text: string): Proposal {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const pick = (labels: RegExp, valueRe = /(.+)/): { value: string; source: string } | null => {
+  // The first labelled line whose value also passes the context check for `field` (so a specification line, an
+  // accreditation line or a label-claim line is skipped and a later genuine one is used).
+  const pick = (labels: RegExp, valueRe = /(.+)/, field?: ExtractField): { value: string; source: string } | null => {
     for (const line of lines) {
       const m = line.match(new RegExp(`(?:${labels.source})\\s*[:#]?\\s*(.+)$`, "i"));
       if (!m) continue;
       const v = m[1].match(valueRe);
-      if (v && v[1].trim()) return { value: v[1].trim(), source: line };
+      if (!v || !v[1].trim()) continue;
+      if (field && !contextCheck(field, v[1].trim(), line).ok) continue;
+      return { value: v[1].trim(), source: line };
     }
     return null;
   };
@@ -272,24 +377,47 @@ export function proposeByRules(text: string): Proposal {
     strength:
       pick(/\b(?:label(?:ed)?\s*(?:claim|strength)|strength|declared\s*(?:content|amount)|(?:labsourced|client|declared|labeled|label)\s*quantity)/, /(\d+(?:\.\d+)?\s*mg)\b/i) ??
       strengthFromName,
-    lotNumber: pick(/\b(?:client\s*)?(?:lot|batch)\s*(?:no\.?|number|#)?/, ID_VALUE),
+    lotNumber: pick(/\b(?:client\s*)?(?:lot|batch)\s*(?:no\.?|number|#)?/, ID_VALUE, "lotNumber"),
     // The laboratory's own report number. Not "certificate #" (that is how accreditation lines cite the lab's
-    // accreditation certificate, e.g. "A2LA Certificate #6377.01.01").
-    labReportId: pick(/\b(?:laboratory\s*id|lab\s*id|report\s*(?:no\.?|number|id|#)|coa\s*(?:no\.?|number|#)|certificate\s*(?:no\.?|number)(?!\s*#))/, ID_VALUE),
+    // accreditation certificate, e.g. "A2LA Certificate #6377.01.01"); contextCheck refuses accreditation passages.
+    labReportId: pick(/\b(?:laboratory\s*id|lab\s*id|report\s*(?:no\.?|number|id|#)|coa\s*(?:no\.?|number|#)|certificate\s*(?:no\.?|number)(?!\s*#))/, ID_VALUE, "labReportId"),
     // "Laboratory: X" — but not "Laboratory ID:", "Laboratory Director", or "Laboratory Quality …".
     laboratoryName: pick(/\b(?:laboratory|testing\s*lab(?:oratory)?|issued\s*by)(?!\s*(?:id|no\.?|number|#|director|quality|manager))\s*:/),
     testedOn: pickDate(/\bdate\s*(?:of\s*)?(?:test(?:ed|ing)?|analy[sz](?:ed|is))\b/),
     issuedOn: pickDate(/\b(?:date\s*(?:of\s*)?(?:issue|issued|reported|report)|issue\s*date|report\s*date)\b/),
-    purityResult: pick(/\b(?:purity(?:\s*\((?:hplc|uplc)\))?|hplc\s*purity)/, /(\d{1,3}(?:\.\d+)?\s*%)/),
-    // The measured quantity — never the client's stated quantity (that is the strength).
-    quantityResult: pick(/(?<!labsourced\s)(?<!client\s)(?<!declared\s)(?<!labeled\s)(?<!label\s)\b(?:quantity|content|assay\s*\(mg\)|peptide\s*content|amount\s*found)/, /(\d+(?:\.\d+)?\s*mg)\b/i),
+    // The chromatographic purity result with its printed qualifier ("> 99%" stays "> 99%"), never a specification.
+    purityResult: pick(/\b(?:purity(?:\s*\((?:hplc|uplc)\))?|hplc\s*purity)/, /((?:<=|>=|[<>≤≥])?\s*\d{1,3}(?:\.\d+)?\s*%)/, "purityResult"),
+    // The measured quantity — never the client's stated, labelled or nominal quantity (that is the strength).
+    quantityResult: pick(/(?<!labsourced\s)(?<!client\s)(?<!declared\s)(?<!labeled\s)(?<!label\s)(?<!nominal\s)\b(?:quantity|content|assay\s*\(mg\)|peptide\s*content|amount\s*found|measured\s*(?:amount|content|quantity))/, /(\d+(?:\.\d+)?\s*mg)\b/i, "quantityResult"),
     appearance: pick(/\bappearance/),
     verificationUrl: pick(/\b(?:verify|verification)(?:\s*(?:at|url|link))?/, /(https?:\/\/\S+)/i),
   };
   const tests: Proposal["tests"] = [];
+  const TEST_NAME = /^(identity(?:\s*\([^)]*\))?|identification|sterility|bacterial endotoxins?|endotoxins?(?:\s*\(lal\))?|heavy metals|fentanyl(?:\s*screen(?:ing)?)?|tfa|trifluoroacetic acid|residual solvents)\b/i;
+  // 1) Tables with a header row ("Test | Method | Specification | Result | Status"): columns are mapped by their
+  //    header, so a specification column can never be read as the result.
+  const cells = (l: string) => l.split(/\s*\|\s*|\t+|\s{3,}/).map((c) => c.trim()).filter((c, i, a) => c || (i > 0 && i < a.length - 1));
+  let header: { name: number; method: number; limit: number; result: number; status: number } | null = null;
   for (const line of lines) {
-    const m = line.match(/^(identity|identification|sterility|bacterial endotoxins?|endotoxins?|heavy metals|fentanyl|tfa|trifluoroacetic acid|residual solvents)\b[^:]*:\s*(.+)$/i);
-    if (m) tests.push({ name: m[1], method: null, result: m[2].trim(), source: line });
+    const c = cells(line);
+    if (c.length >= 2 && c.some((x) => /^(test|analysis|parameter|assay)s?$/i.test(x)) && c.some((x) => /^results?$/i.test(x))) {
+      const at = (re: RegExp) => c.findIndex((x) => re.test(x));
+      header = { name: at(/^(test|analysis|parameter|assay)s?$/i), method: at(/^method/i), limit: at(/^(spec|specification|limit|acceptance|criteria)/i), result: at(/^results?$/i), status: at(/^(status|conclusion|pass\s*\/\s*fail|outcome)$/i) };
+      continue;
+    }
+    if (header && c.length > header.result && TEST_NAME.test(c[header.name] ?? "")) {
+      const cell = (i: number) => (i >= 0 && c[i] ? c[i] : null);
+      const result = cell(header.result);
+      if (result) tests.push({ name: c[header.name], method: cell(header.method), result, source: line, limit: cell(header.limit), status: cell(header.status) });
+    }
+  }
+  // 2) "Name (method): result" lines.
+  for (const line of lines) {
+    const m = line.match(/^(identity|identification|sterility|bacterial endotoxins?|endotoxins?|heavy metals|fentanyl|tfa|trifluoroacetic acid|residual solvents)\b\s*(?:\(([^)]*)\))?[^:|]*:\s*(.+)$/i);
+    if (!m || tests.some((t) => testKey(t.name) === testKey(m[1]))) continue;
+    // A trailing "Limit/Specification: …" part on the same line is the limit, not the result.
+    const [res, lim] = m[3].split(/\s*[;,]?\s*(?:limit|specification|spec|acceptance criteria)\s*:\s*/i);
+    tests.push({ name: m[1], method: m[2]?.trim() || null, result: res.trim(), source: line, limit: lim?.trim() || null, status: null });
   }
   return { fields, tests };
 }
@@ -309,7 +437,7 @@ const OutputSchema = z.object({
   quantity_result: FieldSchema,
   appearance: FieldSchema,
   verification_url: FieldSchema,
-  tests: z.array(z.object({ name: z.string(), method: z.string().nullable(), result: z.string(), source_quote: z.string() })),
+  tests: z.array(z.object({ name: z.string(), method: z.string().nullable(), result: z.string(), limit: z.string().nullable(), status: z.string().nullable(), source_quote: z.string() })),
 });
 
 const SYSTEM = [
@@ -322,8 +450,11 @@ const SYSTEM = [
   "lot_number = the client lot or batch number printed on the certificate; lab_report_id = the laboratory's own report or certificate number (a different value from the lot number);",
   "laboratory_name = the issuing laboratory; tested_on = date of analysis; issued_on = date the report was issued; purity_result = the chromatographic (HPLC/UPLC) purity result;",
   "quantity_result = the measured active peptide quantity/content in mg; appearance = the physical description; verification_url = a web address printed for verifying this certificate, only if printed.",
-  "tests = every other test listed with a result (identity, sterility, endotoxins, heavy metals, fentanyl, TFA, residual solvents, …): name and result as printed, method if printed.",
+  "tests = every other test listed with a result (identity, sterility, endotoxins, heavy metals, fentanyl, TFA, residual solvents, …): name and result as printed, method if printed, limit = the printed specification or limit for that test (not the result), status = the laboratory's own printed status word (e.g. Pass, Conforms) only if printed.",
   "Do not add tests that are not listed. Do not report a test as passed unless the document prints that result.",
+  "Distinctions that matter: an accreditation certificate number (e.g. 'A2LA Certificate #…', ISO/IEC 17025) is NEVER the report number or the lot number;",
+  "a label claim, declared, nominal, target or client-stated amount is the strength, NEVER quantity_result; a specification, limit or acceptance value is NEVER a result;",
+  "copy identifiers completely — never shorten a lot or report number; 'Not detected' stays 'Not detected' (never a number or zero).",
 ].join(" ");
 
 export async function proposeByAI(text: string): Promise<{ proposal: Proposal; model: string }> {
@@ -365,7 +496,7 @@ export async function proposeByAI(text: string): Promise<{ proposal: Proposal; m
         appearance: f(parsed.appearance),
         verificationUrl: f(parsed.verification_url),
       },
-      tests: parsed.tests.map((t) => ({ name: t.name, method: t.method, result: t.result, source: t.source_quote })),
+      tests: parsed.tests.map((t) => ({ name: t.name, method: t.method, result: t.result, limit: t.limit, status: t.status, source: t.source_quote })),
     },
   };
 }

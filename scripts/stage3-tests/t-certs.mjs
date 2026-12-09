@@ -376,7 +376,9 @@ for (const [who, cookie] of [["signed out", undefined], ["signed in", BUYER]]) {
   for (const term of [V1, V3, ...MARKERS.filter((m) => m.startsWith("R-"))]) {
     const r = await api(`/api/verify/search?q=${encodeURIComponent(term)}`, { cookie });
     const results = JSON.stringify({ ...(r.data ?? {}), query: undefined });
-    leaked.push(...leaks(results).filter((m) => !m.startsWith("R-NOID") && m !== "77.77").map((m) => `${term}→${m}`));
+    // R-NOID's report number is legitimately public (a published record). Its analytical value 77.77 is NOT: the former
+    // exemption for it was removed in the Phase 1 final corrections (it hid the public warnings[].result exposure).
+    leaked.push(...leaks(results).filter((m) => !m.startsWith("R-NOID")).map((m) => `${term}→${m}`));
   }
   check(`search API (${who}): no non-public report, lot detail or value reachable`, leaked.length === 0, leaked.slice(0, 5).join(", ") || "clean");
   const codes = [];

@@ -7,13 +7,15 @@ import type { Laboratory } from "./types";
 // - https, with no credentials, no whitespace or control characters;
 // - on a host the laboratory is recorded as publishing verification records on (coa_laboratories);
 // - a specific record, not the site's homepage or a search page: it must have a path beyond "/" and must not be a
-//   bare search URL (a path ending in /search or a query holding nothing but a search term);
-// - and it must identify this certificate: the laboratory report number or the VeriCert lot number appears in the
-//   link itself, or (checked on the server, lib/coa/url-check.ts) on the page the link opens.
-// Anything else is invalid: it blocks approval (lib/coa/validate.ts) and is never shown publicly; a certificate
-// without a usable link simply shows no verification link. The one exception, a Vanguard record page the server
-// check can't read, is defined in lib/coa/lab-record-rules.ts.
-// This function is the structural part; a link is only marked valid after the server-side check.
+//   bare search URL (a path ending in /search);
+// - entered for a record that already has its laboratory report number (the confirmation is for that report).
+// Anything else blocks approval and publication (lib/coa/validate.ts).
+//
+// These are address-safety rules only. Whether the page really is THIS report is decided by a person: the
+// administrator opens the exact URL, compares it with the original PDF and selects Confirm Laboratory Link (owner
+// decision 11). The site never fetches, renders, scrapes or reads the laboratory's page — client-rendered records such
+// as Vanguard's can't be read by a server, and that never made a genuine link invalid.
+// `identifierInUrl` is informational: Vanguard record URLs (/verify/<UUID>) legitimately carry no report number.
 
 export type UrlCheck = { ok: true; identifierInUrl: boolean } | { ok: false; reason: string };
 

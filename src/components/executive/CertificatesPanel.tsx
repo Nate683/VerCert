@@ -1,20 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AcceptanceCriteria, CertificateGroup, CoaLot, CoaRecord, CoaRevision, InventoryAlert, Laboratory, TestResult, TestStatus } from "@/lib/coa/types";
-import { KNOWN_TESTS, TEST_STATUSES, TEST_STATUS_LABELS } from "@/lib/coa/types";
+import type { AcceptanceCriteria, CoaLot, CoaRecord, CoaRevision, InventoryAlert, Laboratory, LotColor, TestResult, TestStatus } from "@/lib/coa/types";
+import { ENTRY_KIND_LABELS, KNOWN_TESTS, TEST_STATUSES, TEST_STATUS_LABELS } from "@/lib/coa/types";
 import type { Issue, ProductInfo } from "@/lib/coa/validate";
 import type { CriterionCheck } from "@/lib/coa/criteria";
-import { CertificateResultsDialog } from "@/components/verify/CertificateResults";
+import type { RecordPreview } from "@/lib/coa/contract";
+import { CertificatePreviewDialog } from "./CertificatePreviewDialog";
+import { LotDetails, Swatch } from "./CertificateLotDetails";
 
-// Certificates tab (executive portal): the COA workflow.
-//   Upload PDF → extraction → associate product, strength, lot; correct anything (SAVE CHANGES works on incomplete
-//   drafts) → mark reviewed → OPEN LABORATORY LINK and CONFIRM it shows this report → acknowledge quality warnings →
-//   approve → PREVIEW PUBLIC VIEW (optional) → PUBLISH.
-// Nothing is approved or published automatically; quality findings are advisory (acknowledged, never a veto); the
-// server re-checks every rule (lib/coa/admin.ts). Synthetic test records can be previewed but never published.
+// Certificates tab (executive portal): the COA workflow (Phase 1).
+//   Choose the operation — New Lot · Replace Existing COA · Add Historical Lot · Add Retest — and upload the laboratory
+//   PDF → extraction proposes candidates with their source text → correct anything (SAVE CHANGES works on incomplete
+//   drafts; RE-EXTRACT never overwrites what you set by hand) → resolve any genuine identity conflict → MARK REVIEWED →
+//   OPEN LABORATORY LINK and CONFIRM it shows this report → ACKNOWLEDGE findings → APPROVE → PREVIEW → PUBLISH.
+// Nothing is approved or published automatically; scientific findings are advisory (acknowledged, never a veto, never
+// changed by acknowledgment); the server re-checks every rule (lib/coa/admin.ts). Synthetic test records can be
+// previewed but never published. Approval authorizes publication — it does not mean every finding passed.
 
-type RevisionView = CoaRevision & { issues: Issue[]; unacknowledged: Issue[]; canPublish: boolean };
+type RevisionView = CoaRevision & { issues: Issue[]; unacknowledged: Issue[]; canApprove: boolean; canPublish: boolean; linkConfirmed: boolean; reviewStatus: string };
 type AdminRecord = CoaRecord & {
   issues: Issue[];
   checks: CriterionCheck[];
@@ -23,34 +27,51 @@ type AdminRecord = CoaRecord & {
   canApprove: boolean;
   canPublish: boolean;
   isPublished: boolean;
+  corrected: boolean;
+  strengthLabel: string | null;
   lot: CoaLot | null;
+  cap: LotColor | null;
+  crimp: LotColor | null;
   pendingRevision: RevisionView | null;
   openAlert: InventoryAlert | null;
+  openAlerts: InventoryAlert[];
   file: { fileName: string; sizeBytes: number; pageCount: number | null; sha256: string } | null;
 };
 type AuditEntry = { id: string; action: string; actor: string; at: string; details: unknown };
-type Overview = { records: AdminRecord[]; products: ProductInfo[]; labs: Laboratory[]; criteria: AcceptanceCriteria[]; alerts: InventoryAlert[]; serverToday: string };
-type Conflict = { kind: "duplicate_pdf" | "same_report"; recordId: string; lotNumber: string | null; labReportId: string | null; productSlug: string | null; sizeLabel: string | null; published: boolean; deleted: boolean };
+type Overview = { records: AdminRecord[]; products: ProductInfo[]; labs: Laboratory[]; criteria: AcceptanceCriteria[]; lots: CoaLot[]; alerts: InventoryAlert[]; serverToday: string };
+type Conflict = { kind: "duplicate_pdf" | "same_report" | "existing_lot"; recordId: string; lotNumber: string | null; labReportId: string | null; productSlug: string | null; sizeLabel: string | null; published: boolean; deleted: boolean };
+type Mode = "new_lot" | "replace" | "historical_lot" | "retest";
 
 const LABEL = "text-[10px] uppercase tracking-[0.1em] text-white/40";
 const BUTTON = "border border-white/20 px-2.5 py-1 text-[10px] uppercase tracking-[0.1em] text-white/70 hover:border-[var(--x-muted)] hover:text-[var(--x-text)] disabled:opacity-30";
 const PRIMARY = "border border-[var(--x-muted)] bg-[var(--x-raised)] px-4 py-2 text-xs uppercase tracking-[0.12em] text-[var(--x-text)] hover:border-[var(--x-text)] disabled:opacity-30";
 const DANGER = "border border-[var(--x-negative)]/60 px-4 py-2 text-xs uppercase tracking-[0.12em] text-[var(--x-negative)] hover:bg-[var(--x-negative)]/10 disabled:opacity-30";
 
+const MODES: { mode: Mode; label: string; help: string }[] = [
+  { mode: "new_lot", label: "New Lot", help: "An ordinary newly tested VeriCert lot. It becomes current only when you publish it." },
+  { mode: "replace", label: "Replace Existing COA", help: "The laboratory issued a corrected report. Choose the exact report it replaces; the published version stays public until you publish the correction." },
+  { mode: "historical_lot", label: "Add Historical Lot", help: "A legitimate older lot entered late. It takes its place by the effective date you give, never ahead of a newer lot just because it was uploaded today." },
+  { mode: "retest", label: "Add Retest", help: "Another genuine report for an existing lot. It joins that lot; the lot's place in the chronology and its colors don't change." },
+];
+
+// Readable names for the fields a pending revision changes.
+const FIELD_LABELS: Record<string, string> = {
+  labReportId: "Laboratory report number", verificationUrl: "Laboratory verification link", testedOn: "Date tested", issuedOn: "Date issued",
+  purityResult: "Purity (as printed)", purityPercent: "Purity figure", quantityResult: "Measured quantity (as printed)", quantityMg: "Quantity figure (mg)",
+  appearance: "Appearance", testResults: "Laboratory findings",
+};
+
 function when(iso: string | null) {
   return iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "—";
 }
 const recordLabel = (r: Pick<CoaRecord, "compoundName" | "sizeLabel" | "lotNumber" | "labReportId">) =>
   `${r.compoundName ?? "Product not set"}${r.sizeLabel ? ` ${r.sizeLabel}` : ""} · lot ${r.lotNumber ?? "—"}${r.labReportId ? ` · report ${r.labReportId}` : ""}`;
-
-// The automatic link check, worded honestly: a page the server can't read is not an invalid link.
-function linkCheckWording(r: AdminRecord): string {
-  if (!r.verificationUrl) return "No laboratory link.";
-  if (r.verificationStatus === "valid") return "Automatic check: the page loads on the laboratory's site and identifies this report.";
-  if (r.verificationStatus === "unchecked" || r.verificationStatus === "none") return "Not checked automatically (optional).";
-  if (/doesn't show this certificate's report or lot number/.test(r.verificationNote ?? "")) return "Automatic check: the page couldn't be read automatically (it builds its content in the browser). That doesn't make the link invalid — open it and confirm by eye.";
-  return `Automatic check: ${(r.verificationNote ?? "it didn't pass").replace(/\.\s*$/, "")}. Open the link to see what it shows.`;
-}
+const alertText = (a: InventoryAlert) => {
+  const d = a.details as { laboratory?: string[]; criteria?: string[]; failed?: string[] } | null;
+  return [...(d?.laboratory ?? []), ...(d?.criteria ?? []), ...(d?.failed ?? [])].join(" ") || a.reason;
+};
+// Alerts raised before Phase 1 carried an inventory instruction; they are shown with certificate wording.
+const alertTitle = (a: InventoryAlert) => (/REVIEW INVENTORY/.test(a.reason) ? "LABORATORY QUALITY ALERT — FAILED TEST RESULT" : a.reason);
 
 function StatusLine({ r }: { r: AdminRecord }) {
   const errors = r.issues.filter((i) => i.level === "error").length;
@@ -60,28 +81,32 @@ function StatusLine({ r }: { r: AdminRecord }) {
       <div className="flex flex-wrap gap-1">
         {r.deletedAt && <span className={`${chip} border-[var(--x-negative)]/60 text-[var(--x-negative)]`}>DELETED</span>}
         {r.isTest && <span className={`${chip} border-[var(--x-warning)]/60 text-[var(--x-warning)]`}>TEST DATA</span>}
+        {r.entryKind && <span className={`${chip} border-white/20 text-white/60`}>{ENTRY_KIND_LABELS[r.entryKind]}</span>}
         <span className={`${chip} ${r.approvalStatus === "approved" ? "border-[var(--x-positive)]/50 text-[var(--x-positive)]" : r.approvalStatus === "rejected" ? "border-[var(--x-negative)]/50 text-[var(--x-negative)]" : "border-white/20 text-white/60"}`}>{r.approvalStatus}</span>
         <span className={`${chip} ${r.isPublished ? "border-[var(--x-gold)] text-[var(--x-gold)]" : "border-white/15 text-white/40"}`}>{r.isPublished ? "PUBLISHED" : "not public"}</span>
+        {r.corrected && <span className={`${chip} border-white/20 text-white/60`}>corrected report</span>}
         {r.linkConfirmed && <span className={`${chip} border-white/20 text-white/60`}>link confirmed</span>}
-        {r.pendingRevision && <span className={`${chip} border-[var(--x-warning)]/60 text-[var(--x-warning)]`}>revision pending</span>}
-        {r.openAlert && <span className={`${chip} border-[var(--x-negative)]/60 text-[var(--x-negative)]`}>QUALITY ALERT</span>}
+        {r.verificationDisabledAt && <span className={`${chip} border-[var(--x-negative)]/60 text-[var(--x-negative)]`}>link disabled</span>}
+        {r.pendingRevision && <span className={`${chip} border-[var(--x-warning)]/60 text-[var(--x-warning)]`}>{r.pendingRevision.kind === "correction" ? "correction pending" : "revision pending"}</span>}
+        {r.openAlerts.length > 0 && <span className={`${chip} border-[var(--x-negative)]/60 text-[var(--x-negative)]`}>LAB QUALITY ALERT</span>}
       </div>
       <p className="text-white/50">
         {r.reviewStatus === "reviewed" ? "Reviewed" : "Needs review"}
-        {!r.isPublished && !r.deletedAt && ` · ${errors ? `${errors} requirement${errors === 1 ? "" : "s"} open` : r.unacknowledged.length ? `${r.unacknowledged.length} warning${r.unacknowledged.length === 1 ? "" : "s"} to acknowledge` : r.approvalStatus === "pending" ? "ready to approve" : "ready to publish"}`}
+        {!r.isPublished && !r.deletedAt && ` · ${errors ? `${errors} requirement${errors === 1 ? "" : "s"} open` : r.unacknowledged.length ? `${r.unacknowledged.length} finding${r.unacknowledged.length === 1 ? "" : "s"} to acknowledge` : r.approvalStatus === "pending" ? "ready to approve" : "ready to publish"}`}
       </p>
     </div>
   );
 }
 
-// DELETE COA confirmation, naming exactly what will be deleted.
-function DeleteConfirm({ r, onCancel, onConfirm, busy }: { r: AdminRecord; onCancel: () => void; onConfirm: () => void; busy: boolean }) {
+// DELETE COA confirmation, naming exactly what will be deleted. A published certificate needs a reason (a withdrawal).
+function DeleteConfirm({ r, onCancel, onConfirm, busy }: { r: AdminRecord; onCancel: () => void; onConfirm: (reason: string) => void; busy: boolean }) {
+  const [why, setWhy] = useState("");
   return (
     <div role="alertdialog" aria-labelledby={`del-${r.id}`} className="mt-3 border border-[var(--x-negative)]/50 bg-[var(--x-negative)]/5 p-4 text-xs text-white/80">
       <p id={`del-${r.id}`} className="font-semibold uppercase tracking-[0.12em] text-[var(--x-negative)]">Delete this certificate?</p>
       <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5">
         <dt className="text-white/50">Product</dt><dd>{r.compoundName ?? "—"}</dd>
-        <dt className="text-white/50">Strength</dt><dd>{r.sizeLabel ?? "—"}</dd>
+        <dt className="text-white/50">Strength</dt><dd>{r.strengthLabel ?? "—"}</dd>
         <dt className="text-white/50">VeriCert lot</dt><dd className="font-mono">{r.lotNumber ?? "—"}</dd>
         <dt className="text-white/50">Laboratory report</dt><dd className="font-mono">{r.labReportId ?? "—"}</dd>
       </dl>
@@ -89,8 +114,9 @@ function DeleteConfirm({ r, onCancel, onConfirm, busy }: { r: AdminRecord; onCan
         {r.isPublished ? "It is published: it leaves the public search, lot page and PDF link immediately. " : ""}
         Other reports in this lot are not affected. The record, its PDF and its history are kept and can be restored.
       </p>
+      {r.isPublished && <input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Reason (required for a published certificate)" className="input-field mt-2 max-w-md" aria-label="Deletion reason" />}
       <div className="mt-3 flex gap-2">
-        <button type="button" disabled={busy} onClick={onConfirm} className={DANGER}>Delete COA</button>
+        <button type="button" disabled={busy || (r.isPublished && why.trim().length < 3)} onClick={() => onConfirm(why)} className={DANGER}>Delete COA</button>
         <button type="button" disabled={busy} onClick={onCancel} className={BUTTON}>Cancel</button>
       </div>
     </div>
@@ -109,6 +135,13 @@ export function CertificatesPanel() {
   const [conflict, setConflict] = useState<{ file: File; conflict: Conflict; message: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [pendingSelect, setPendingSelect] = useState<string | null>(null);
+  // The operation and its inputs.
+  const [mode, setMode] = useState<Mode>("new_lot");
+  const [lotInput, setLotInput] = useState("");
+  const [effectiveDate, setEffectiveDate] = useState("");
+  const [opReason, setOpReason] = useState("");
+  const [retestLot, setRetestLot] = useState("");
+  const [replaceId, setReplaceId] = useState("");
   const editorDirty = useRef(false);
   const onEditorDirty = useCallback((d: boolean) => { editorDirty.current = d; }, []);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -131,11 +164,25 @@ export function CertificatesPanel() {
     setSelected(id);
   }
 
-  async function sendUpload(file: File, opts: { asNew?: boolean } = {}) {
+  const liveRecords = data?.records.filter((r) => !r.deletedAt) ?? [];
+  const retestLots = (data?.lots ?? []).filter((l) => liveRecords.some((r) => r.lotNumber && r.lotNumber.trim().toUpperCase() === l.lotKey));
+  const ready =
+    mode === "new_lot" ? true
+    : mode === "replace" ? Boolean(replaceId)
+    : mode === "retest" ? Boolean(retestLot)
+    : Boolean(lotInput.trim() && effectiveDate && opReason.trim().length >= 3);
+
+  async function sendUpload(file: File, opts: { asNew?: boolean; mode?: Mode; lot?: string } = {}) {
+    const m = opts.mode ?? mode;
+    if (m === "replace") return uploadAsCorrection(file, replaceId, opReason);
     const body = new FormData();
     body.set("file", file);
+    body.set("mode", m);
     if (isTest) body.set("isTest", "1");
     if (opts.asNew) body.set("asNew", "1");
+    const lot = opts.lot ?? (m === "retest" ? retestLot : lotInput.trim());
+    if (lot) body.set("lotNumber", lot);
+    if (m === "historical_lot") { body.set("effectiveDate", effectiveDate); body.set("reason", opReason); }
     const res = await fetch("/api/executive/certificates", { method: "POST", body });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -143,13 +190,16 @@ export function CertificatesPanel() {
       else setError(`${file.name}: ${json.error ?? "upload failed."}`);
       return;
     }
-    setNotice(`Uploaded ${file.name}. Check the extracted fields against the PDF; it is saved as a draft and nothing is public.`);
+    setNotice(`Uploaded ${file.name} (${MODES.find((x) => x.mode === m)?.label}). Check the extracted fields against the PDF; it is saved as a draft and nothing is public.`);
     trySelect(json.record.id);
   }
 
   async function upload(files: FileList | File[]) {
     setError(null); setNotice(null); setConflict(null);
-    for (const file of Array.from(files)) {
+    if (!ready) { setError("Complete the operation's details first."); return; }
+    const list = Array.from(files);
+    if (mode !== "new_lot" && list.length > 1) { setError("Upload one PDF at a time for this operation."); return; }
+    for (const file of list) {
       setUploading(file.name);
       await sendUpload(file);
     }
@@ -157,16 +207,17 @@ export function CertificatesPanel() {
     await load();
   }
 
-  async function uploadAsCorrection(file: File, recordId: string) {
+  async function uploadAsCorrection(file: File, recordId: string, reason = "") {
     setUploading(file.name); setError(null);
     const body = new FormData();
     body.set("file", file);
+    if (reason) body.set("reason", reason);
     const res = await fetch(`/api/executive/certificates/${recordId}`, { method: "POST", body });
     const json = await res.json().catch(() => ({}));
     setUploading(null);
     setConflict(null);
     if (!res.ok) { setError(json.error ?? "Couldn't upload the correction."); return; }
-    setNotice(json.record.pendingRevision ? "Correction saved as a pending revision. The published version stays public until you publish the revision." : "Corrected PDF attached to the draft. Review it again.");
+    setNotice(json.record.pendingRevision ? "Corrected report saved as a pending correction. The published version stays public until you review it, confirm its link, approve it and publish the correction." : "Corrected PDF attached to the draft. Review it again.");
     trySelect(recordId);
     await load();
   }
@@ -181,8 +232,8 @@ export function CertificatesPanel() {
     return true;
   }
 
-  async function remove(r: AdminRecord) {
-    const res = await fetch(`/api/executive/certificates/${r.id}`, { method: "DELETE" });
+  async function remove(r: AdminRecord, reason: string) {
+    const res = await fetch(`/api/executive/certificates/${r.id}?reason=${encodeURIComponent(reason)}`, { method: "DELETE" });
     const json = await res.json().catch(() => ({}));
     setConfirmDelete(null);
     if (!res.ok) { setError(json.error ?? "Couldn't delete."); return; }
@@ -197,43 +248,105 @@ export function CertificatesPanel() {
     <div className="space-y-6">
       {openAlerts.length > 0 && (
         <div role="alert" className="command-panel border border-[var(--x-negative)]/60 p-5" data-quality-alerts>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--x-negative)]">Quality alert — review inventory / remove from sale</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--x-negative)]">Laboratory quality alerts</p>
           <ul className="mt-2 space-y-1 text-xs text-white/80">
             {openAlerts.map((a) => (
               <li key={a.id} className="flex flex-wrap items-baseline gap-2">
                 <span>
-                  {data?.products.find((p) => p.slug === a.productSlug)?.name ?? a.productSlug ?? "—"} {a.sizeLabel ?? ""} · lot <span className="font-mono">{a.lotNumber ?? "—"}</span> —{" "}
-                  {Array.isArray((a.details as { failed?: string[] })?.failed) ? (a.details as { failed: string[] }).failed.join(" ") : a.reason}
+                  <span className="font-semibold">{alertTitle(a)}</span> · {data?.products.find((p) => p.slug === a.productSlug)?.name ?? a.productSlug ?? "—"} {a.sizeLabel ?? ""} · lot <span className="font-mono">{a.lotNumber ?? "—"}</span> — {alertText(a)}
                 </span>
                 <button type="button" onClick={() => trySelect(a.recordId)} className={BUTTON}>Open record</button>
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-[11px] text-white/50">Stays until you acknowledge it in the record. Nothing in inventory, availability or checkout was changed automatically.</p>
+          <p className="mt-2 text-[11px] text-white/50">Each alert stays until you acknowledge it in the record. Acknowledging records your review; it never changes the laboratory finding, approves or publishes anything.</p>
         </div>
       )}
 
       <div className="command-panel p-6">
         <p className="text-xs uppercase tracking-[0.2em] text-white/40">Certificates of Analysis</p>
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-white/70">
-          Upload a laboratory COA as a PDF. Extraction fills what it can; check and correct every field against the PDF —
-          drafts save at any point. Then open the laboratory link and confirm it shows this report, acknowledge any quality
-          warnings, approve, and publish. Only certificates you publish appear in the public search and on the lot&apos;s page.
+          Choose the operation, then upload the laboratory&apos;s original PDF. Extraction proposes values with the text it read
+          them from; check and correct every field against the PDF — drafts save at any point. Then mark it reviewed, open the
+          laboratory link and confirm it shows this report, acknowledge any findings, approve and publish. Only certificates
+          you publish appear publicly.
         </p>
+
+        <div className="mt-5" role="radiogroup" aria-label="Certificate operation" data-operations>
+          <div className="flex flex-wrap gap-2">
+            {MODES.map((m) => (
+              <button key={m.mode} type="button" role="radio" aria-checked={mode === m.mode} onClick={() => setMode(m.mode)} className={`${mode === m.mode ? "border-[var(--x-gold)] text-[var(--x-gold)]" : "border-white/20 text-white/70"} border px-3 py-1.5 text-[11px] uppercase tracking-[0.12em]`} data-operation={m.mode}>
+                {m.label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 max-w-3xl text-xs text-white/55">{MODES.find((m) => m.mode === mode)!.help}</p>
+          <div className="mt-3 grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2">
+            {mode === "new_lot" && (
+              <label className="block">
+                <span className={LABEL}>VeriCert lot number (optional — read from the PDF if left empty)</span>
+                <input value={lotInput} onChange={(e) => setLotInput(e.target.value)} className="input-field mt-1 font-mono" aria-label="New lot number" />
+              </label>
+            )}
+            {mode === "replace" && (
+              <>
+                <label className="block sm:col-span-2">
+                  <span className={LABEL}>Report being replaced</span>
+                  <select value={replaceId} onChange={(e) => setReplaceId(e.target.value)} className="input-field mt-1" aria-label="Report being replaced">
+                    <option value="">— choose the exact report —</option>
+                    {liveRecords.filter((r) => r.lotNumber && r.approvalStatus !== "rejected").map((r) => <option key={r.id} value={r.id}>{recordLabel(r)}{r.isPublished ? " (published)" : ""}</option>)}
+                  </select>
+                </label>
+                <label className="block sm:col-span-2">
+                  <span className={LABEL}>Reason for the replacement (optional)</span>
+                  <input value={opReason} onChange={(e) => setOpReason(e.target.value)} className="input-field mt-1" aria-label="Replacement reason" />
+                </label>
+              </>
+            )}
+            {mode === "historical_lot" && (
+              <>
+                <label className="block">
+                  <span className={LABEL}>Printed VeriCert lot number</span>
+                  <input value={lotInput} onChange={(e) => setLotInput(e.target.value)} className="input-field mt-1 font-mono" aria-label="Historical lot number" />
+                </label>
+                <label className="block">
+                  <span className={LABEL}>Effective chronological date (Central)</span>
+                  <input type="date" value={effectiveDate} max={data?.serverToday} onChange={(e) => setEffectiveDate(e.target.value)} className="input-field mt-1" aria-label="Effective chronological date" />
+                </label>
+                <label className="block sm:col-span-2">
+                  <span className={LABEL}>Why it is entered now</span>
+                  <input value={opReason} onChange={(e) => setOpReason(e.target.value)} className="input-field mt-1" aria-label="Historical entry reason" />
+                </label>
+              </>
+            )}
+            {mode === "retest" && (
+              <label className="block sm:col-span-2">
+                <span className={LABEL}>Existing lot</span>
+                <select value={retestLot} onChange={(e) => setRetestLot(e.target.value)} className="input-field mt-1" aria-label="Retest lot">
+                  <option value="">— choose the lot —</option>
+                  {retestLots.map((l) => <option key={l.id} value={l.lotNumber}>{l.lotNumber}{l.sizeLabel ? ` · ${data?.products.find((p) => p.slug === l.productSlug)?.name ?? l.productSlug} ${l.sizeLabel}` : ""}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
+        </div>
+
         <div
           onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
           onDragLeave={() => setDragging(false)}
           onDrop={(e) => { e.preventDefault(); setDragging(false); if (e.dataTransfer.files.length) upload(e.dataTransfer.files); }}
           className={`mt-5 flex flex-col items-center justify-center gap-3 border border-dashed px-6 py-8 text-center transition-colors ${dragging ? "border-[var(--x-text)] bg-[var(--x-raised)]" : "border-white/20"}`}
         >
-          <p className="text-sm text-white/70">{uploading ? `Uploading and reading ${uploading}…` : "Drop certificate PDFs here"}</p>
-          <button type="button" disabled={Boolean(uploading)} onClick={() => fileInput.current?.click()} className={BUTTON}>Choose PDF files</button>
-          <input ref={fileInput} type="file" accept="application/pdf" multiple className="hidden" onChange={(e) => { if (e.target.files?.length) upload(e.target.files); e.target.value = ""; }} aria-label="Certificate PDF files" />
-          <label className="flex items-center gap-2 text-xs text-white/60">
-            <input type="checkbox" checked={isTest} onChange={(e) => setIsTest(e.target.checked)} className="h-4 w-4 accent-[var(--x-warning)]" aria-label="Synthetic test record" />
-            Synthetic test record — flagged as test data, can be previewed, never published
-          </label>
-          <p className="text-[11px] text-white/40">PDF only, up to 4 MB. The file is stored exactly as uploaded.</p>
+          <p className="text-sm text-white/70">{uploading ? `Uploading and reading ${uploading}…` : `Drop the certificate PDF${mode === "new_lot" ? "s" : ""} here — ${MODES.find((m) => m.mode === mode)!.label}`}</p>
+          <button type="button" disabled={Boolean(uploading) || !ready} onClick={() => fileInput.current?.click()} className={BUTTON} data-choose-pdf>Choose PDF{mode === "new_lot" ? " files" : ""}</button>
+          <input ref={fileInput} type="file" accept="application/pdf" multiple={mode === "new_lot"} className="hidden" onChange={(e) => { if (e.target.files?.length) upload(e.target.files); e.target.value = ""; }} aria-label="Certificate PDF files" />
+          {mode !== "replace" && (
+            <label className="flex items-center gap-2 text-xs text-white/60">
+              <input type="checkbox" checked={isTest} onChange={(e) => setIsTest(e.target.checked)} className="h-4 w-4 accent-[var(--x-warning)]" aria-label="Synthetic test record" />
+              Synthetic test record — flagged as test data, can be previewed, never published
+            </label>
+          )}
+          <p className="text-[11px] text-white/40">PDF only, up to 4 MB. The file is stored exactly as uploaded and is never altered.</p>
         </div>
 
         {conflict && (
@@ -244,11 +357,14 @@ export function CertificatesPanel() {
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" onClick={() => { if (conflict.conflict.deleted) setShowDeleted(true); trySelect(conflict.conflict.recordId); setConflict(null); }} className={BUTTON}>Open existing record</button>
+              {(conflict.conflict.kind === "same_report" || conflict.conflict.kind === "existing_lot") && !conflict.conflict.deleted && (
+                <button type="button" onClick={() => uploadAsCorrection(conflict.file, conflict.conflict.recordId)} className={BUTTON}>Replace that report with this corrected PDF</button>
+              )}
+              {conflict.conflict.kind === "existing_lot" && conflict.conflict.lotNumber && (
+                <button type="button" onClick={async () => { const f = conflict.file; const lot = conflict.conflict.lotNumber!; setConflict(null); setUploading(f.name); await sendUpload(f, { mode: "retest", lot }); setUploading(null); await load(); }} className={BUTTON}>Add it as a retest of lot {conflict.conflict.lotNumber}</button>
+              )}
               {conflict.conflict.kind === "same_report" && (
-                <>
-                  <button type="button" onClick={() => uploadAsCorrection(conflict.file, conflict.conflict.recordId)} className={BUTTON}>Upload as corrected report (replaces it once published)</button>
-                  <button type="button" onClick={async () => { const f = conflict.file; setConflict(null); setUploading(f.name); await sendUpload(f, { asNew: true }); setUploading(null); await load(); }} className={BUTTON}>Keep as a separate record</button>
-                </>
+                <button type="button" onClick={async () => { const f = conflict.file; setConflict(null); setUploading(f.name); await sendUpload(f, { asNew: true }); setUploading(null); await load(); }} className={BUTTON}>Keep as a separate record</button>
               )}
               <button type="button" onClick={() => setConflict(null)} className={BUTTON}>Cancel</button>
             </div>
@@ -284,7 +400,7 @@ export function CertificatesPanel() {
               <thead>
                 <tr className="border-b border-white/15 text-xs uppercase tracking-[0.1em] text-white/40">
                   <th className="pb-3 pr-4 font-normal">Title</th>
-                  <th className="pb-3 pr-4 font-normal">Preview</th>
+                  <th className="pb-3 pr-4 font-normal">Report</th>
                   <th className="pb-3 pr-4 font-normal">Status</th>
                   <th className="pb-3 pr-4 font-normal">Dates</th>
                   <th className="pb-3 pr-4 font-normal">Last modified</th>
@@ -295,9 +411,10 @@ export function CertificatesPanel() {
                 {visible.map((r) => (
                   <tr key={r.id} data-certificate={r.id} className={`border-b border-white/5 align-top ${r.deletedAt ? "opacity-60" : ""}`}>
                     <td className="py-3 pr-4">
-                      <p className="text-white">{r.compoundName ?? "Product not set"}{r.sizeLabel ? ` · ${r.sizeLabel}` : ""}</p>
+                      <p className="text-white">{r.compoundName ?? "Product not set"}{r.strengthLabel ? ` · ${r.strengthLabel}` : ""}</p>
                       <p className="font-mono text-xs text-white/60">Lot {r.lotNumber ?? "—"}</p>
-                      {r.lot && <p className="text-[10px] text-white/35">Lot first uploaded {when(r.lot.firstUploadedAt)}{r.lot.needsReview ? " · needs review" : ""}</p>}
+                      {r.lot && <p className="text-[10px] text-white/35">{r.lot.effectiveOrderingAt ? `Historical lot, ordered as of ${new Date(r.lot.effectiveOrderingAt).toLocaleDateString()}` : `Lot first entered ${when(r.lot.firstUploadedAt)}`}{r.lot.needsReview ? " · needs review" : ""}</p>}
+                      {(r.cap || r.crimp) && <p className="mt-0.5 flex gap-3 text-[10px] text-white/55"><span>Cap <Swatch color={r.cap} size={10} /></span><span>Crimp <Swatch color={r.crimp} size={10} /></span></p>}
                     </td>
                     <td className="py-3 pr-4 text-xs text-white/60">
                       <p>{r.laboratoryName ?? "Laboratory not set"} · report {r.labReportId ?? "—"}</p>
@@ -322,14 +439,12 @@ export function CertificatesPanel() {
                         ) : (
                           <>
                             <button type="button" disabled={!r.canApprove} onClick={() => quickAction(r, "approve")} className={BUTTON} title={r.canApprove ? "" : "Open the editor to see what's left"}>Approve</button>
-                            {r.isPublished
-                              ? <button type="button" onClick={() => quickAction(r, "unpublish")} className={BUTTON}>Unpublish</button>
-                              : <button type="button" disabled={!r.canPublish} onClick={() => quickAction(r, "publish")} className={BUTTON} title={r.canPublish ? "" : "Open the editor to see what's left"}>Publish</button>}
+                            {!r.isPublished && <button type="button" disabled={!r.canPublish} onClick={() => quickAction(r, "publish")} className={BUTTON} title={r.canPublish ? "" : "Open the editor to see what's left"}>Publish</button>}
                             <button type="button" onClick={() => setConfirmDelete(r.id)} className={BUTTON}>Delete</button>
                           </>
                         )}
                       </div>
-                      {confirmDelete === r.id && <DeleteConfirm r={r} busy={false} onCancel={() => setConfirmDelete(null)} onConfirm={() => remove(r)} />}
+                      {confirmDelete === r.id && <DeleteConfirm r={r} busy={false} onCancel={() => setConfirmDelete(null)} onConfirm={(why) => remove(r, why)} />}
                     </td>
                   </tr>
                 ))}
@@ -358,15 +473,15 @@ export function CertificatesPanel() {
 // --- Editor ------------------------------------------------------------------------------------------------------------
 
 type Form = {
-  lotNumber: string; productSlug: string; sizeLabel: string; laboratoryId: string; labReportId: string; testedOn: string; issuedOn: string;
+  lotNumber: string; productSlug: string; strengthId: string; laboratoryId: string; labReportId: string; testedOn: string; issuedOn: string;
   purityResult: string; purityPercent: string; quantityResult: string; quantityMg: string; appearance: string; verificationUrl: string;
-  inventoryStatus: string; historical: boolean; dispositionOn: string; testResults: TestResult[];
+  testResults: TestResult[];
 };
 const toForm = (r: CoaRecord): Form => ({
-  lotNumber: r.lotNumber ?? "", productSlug: r.productSlug ?? "", sizeLabel: r.sizeLabel ?? "", laboratoryId: r.laboratoryId ?? "", labReportId: r.labReportId ?? "",
+  lotNumber: r.lotNumber ?? "", productSlug: r.productSlug ?? "", strengthId: r.strengthId ?? "", laboratoryId: r.laboratoryId ?? "", labReportId: r.labReportId ?? "",
   testedOn: r.testedOn ?? "", issuedOn: r.issuedOn ?? "", purityResult: r.purityResult ?? "", purityPercent: r.purityPercent?.toString() ?? "",
   quantityResult: r.quantityResult ?? "", quantityMg: r.quantityMg?.toString() ?? "", appearance: r.appearance ?? "", verificationUrl: r.verificationUrl ?? "",
-  inventoryStatus: r.inventoryStatus, historical: r.historical, dispositionOn: r.dispositionOn ?? "", testResults: r.testResults,
+  testResults: r.testResults,
 });
 
 function IssueList({ issues, acknowledged }: { issues: Issue[]; acknowledged: { code: string; message: string }[] }) {
@@ -374,21 +489,22 @@ function IssueList({ issues, acknowledged }: { issues: Issue[]; acknowledged: { 
   const advisories = issues.filter((i) => i.level === "advisory");
   const notes = issues.filter((i) => i.level === "warning");
   const acked = (i: Issue) => acknowledged.some((a) => a.code === i.code && a.message === i.message);
+  const serious = (i: Issue) => i.code.startsWith("test_failed_") || i.code.startsWith("oos_");
   return (
     <div className="space-y-3 text-xs" data-issues>
       <div>
         <p className="text-[10px] uppercase tracking-[0.1em] text-red-300">Required before approval and publication</p>
         {errors.length === 0 ? <p className="mt-1 text-[var(--x-positive)]">All met.</p> : (
-          <ul className="mt-1 space-y-1">{errors.map((i, n) => <li key={n} data-level="error" className="text-red-300">{i.message}</li>)}</ul>
+          <ul className="mt-1 space-y-1">{errors.map((i, n) => <li key={n} data-level="error" data-code={i.code} className="text-red-300">{i.message}</li>)}</ul>
         )}
       </div>
       <div>
-        <p className="text-[10px] uppercase tracking-[0.1em] text-[var(--x-warning)]">Quality warnings — advisory; acknowledge to proceed</p>
+        <p className="text-[10px] uppercase tracking-[0.1em] text-[var(--x-warning)]">Findings — advisory; acknowledge to proceed (acknowledging never changes a result)</p>
         {advisories.length === 0 ? <p className="mt-1 text-white/50">None.</p> : (
           <ul className="mt-1 space-y-1">
             {advisories.map((i, n) => (
-              <li key={n} data-level="advisory" className={acked(i) ? "text-white/50" : "text-[var(--x-warning)]"}>
-                {acked(i) ? "Acknowledged — " : ""}{i.message}
+              <li key={n} data-level="advisory" data-code={i.code} className={acked(i) ? "text-white/50" : serious(i) ? "font-semibold text-[var(--x-negative)]" : "text-[var(--x-warning)]"}>
+                {acked(i) ? "Acknowledged (still as reported) — " : ""}{i.message}
               </li>
             ))}
           </ul>
@@ -404,6 +520,35 @@ function IssueList({ issues, acknowledged }: { issues: Issue[]; acknowledged: { 
   );
 }
 
+// A genuine identity conflict (printed compound / strength / lot vs the record) is resolved, not acknowledged.
+function IdentityResolver({ issues, busy, onResolve }: { issues: Issue[]; busy: boolean; onResolve: (code: string, resolution: string, note: string) => Promise<boolean> }) {
+  const open = issues.filter((i) => i.level === "error" && i.code.startsWith("identity_"));
+  const [res, setRes] = useState<Record<string, { resolution: string; note: string }>>({});
+  if (!open.length) return null;
+  return (
+    <div className="mt-4 border border-red-500/40 p-4 text-xs" data-identity-findings>
+      <p className="font-semibold uppercase tracking-[0.12em] text-red-300">Identity findings — resolve before publication</p>
+      <p className="mt-1 text-white/55">If the extracted value is wrong, correct the record or mark the extraction candidate incorrect. If the laboratory document genuinely uses another identifier (e.g. the supplier&apos;s lot number), record the documented association. A real mismatch must be fixed, not acknowledged.</p>
+      {open.map((i) => {
+        const v = res[i.code] ?? { resolution: "extraction_incorrect", note: "" };
+        return (
+          <div key={i.code} className="mt-3 border-t border-white/10 pt-3" data-identity-code={i.code}>
+            <p className="text-red-300">{i.message}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <select value={v.resolution} onChange={(e) => setRes({ ...res, [i.code]: { ...v, resolution: e.target.value } })} className="input-field max-w-xs" aria-label={`Resolution for ${i.code}`}>
+                <option value="extraction_incorrect">The extraction candidate is incorrect</option>
+                <option value="documented_association">Documented association (another genuine identifier)</option>
+              </select>
+              <input value={v.note} onChange={(e) => setRes({ ...res, [i.code]: { ...v, note: e.target.value } })} placeholder="What the document shows" className="input-field max-w-md" aria-label={`Resolution note for ${i.code}`} />
+              <button type="button" disabled={busy || v.note.trim().length < 3} onClick={() => onResolve(i.code, v.resolution, v.note)} className={BUTTON}>Resolve</button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: string; overview: Overview; onClose: () => void; onChanged: (msg?: string) => Promise<void>; onDirty: (dirty: boolean) => void }) {
   const [record, setRecord] = useState<AdminRecord | null>(null);
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
@@ -412,10 +557,13 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [reason, setReason] = useState("");
+  const [withdrawReason, setWithdrawReason] = useState("");
   const [ackNote, setAckNote] = useState("");
-  const [alertNote, setAlertNote] = useState("");
+  const [alertNotes, setAlertNotes] = useState<Record<string, string>>({});
   const [openedUrl, setOpenedUrl] = useState<string | null>(null);
-  const [preview, setPreview] = useState<CertificateGroup[] | null>(null);
+  const [openedRevUrl, setOpenedRevUrl] = useState<string | null>(null);
+  const [accept, setAccept] = useState<string[]>([]);
+  const [preview, setPreview] = useState<RecordPreview | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const correctionInput = useRef<HTMLInputElement>(null);
 
@@ -447,7 +595,7 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
   const locked = record.approvalStatus === "rejected" || Boolean(record.deletedAt);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => (f ? { ...f, [k]: v } : f));
 
-  async function send(body: object, success: string | ((json: { revision?: boolean; unpublished?: boolean }) => string)) {
+  async function send(body: object, success: string | ((json: { revision?: boolean }) => string)) {
     setBusy(true); setErr(null); setMsg(null);
     const res = await fetch(`/api/executive/certificates/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const json = await res.json().catch(() => ({}));
@@ -463,19 +611,16 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
     const f = form!;
     send({
       fields: {
-        lotNumber: f.lotNumber || null, productSlug: f.productSlug || null, sizeLabel: f.sizeLabel || null, laboratoryId: f.laboratoryId || null,
+        lotNumber: f.lotNumber || null, productSlug: f.productSlug || null, strengthId: f.strengthId || null, laboratoryId: f.laboratoryId || null,
         labReportId: f.labReportId || null, testedOn: f.testedOn || null, issuedOn: f.issuedOn || null, purityResult: f.purityResult || null,
-        quantityResult: f.quantityResult || null, appearance: f.appearance || null, verificationUrl: f.verificationUrl || null,
-        inventoryStatus: f.inventoryStatus, historical: f.historical, dispositionOn: f.dispositionOn || null, testResults: f.testResults,
+        quantityResult: f.quantityResult || null, appearance: f.appearance || null, verificationUrl: f.verificationUrl || null, testResults: f.testResults,
         ...(f.purityPercent !== (record!.purityPercent?.toString() ?? "") ? { purityPercent: f.purityPercent === "" ? null : f.purityPercent } : {}),
         ...(f.quantityMg !== (record!.quantityMg?.toString() ?? "") ? { quantityMg: f.quantityMg === "" ? null : f.quantityMg } : {}),
       },
     }, (json) =>
-      json.unpublished
-        ? "Saved. Because the product, strength, lot, report or laboratory link changed, it was taken off the public site — review, confirm the link and publish again."
-        : json.revision
-          ? "Saved as a pending revision. The published version stays public until you publish the revision."
-          : "Saved (draft). Nothing was published.");
+      json.revision
+        ? "Saved into the pending revision. The published version stays public until you review, approve and publish the revision."
+        : "Saved (draft). Nothing was published.");
   }
 
   async function uploadCorrection(file: File) {
@@ -486,7 +631,7 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
     const json = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) { setErr(json.error ?? "Couldn't upload the corrected PDF."); return; }
-    setMsg(json.record.pendingRevision ? "Corrected PDF saved as a pending revision. The published version stays public until you publish it." : "Corrected PDF attached to this draft. Review it again.");
+    setMsg(json.record.pendingRevision ? "Corrected PDF saved as a pending correction. The published version stays public until you publish it." : "Corrected PDF attached to this draft. Review it again.");
     await load();
     await onChanged();
   }
@@ -496,8 +641,8 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
     const res = await fetch(`/api/executive/certificates/${id}/preview`, { cache: "no-store" });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) { setErr(json.error ?? "Couldn't build the preview."); return; }
-    if (!json.groups.length) { setErr("Enter the lot number, product and strength to preview the public view."); return; }
-    setPreview(json.groups);
+    if (!json.groups.length) { setErr("Enter the lot number, product and strength to preview."); return; }
+    setPreview(json);
   }
 
   const input = (k: keyof Form, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
@@ -507,17 +652,20 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
     </label>
   );
   const found = record.extraction?.found ?? {};
-  const source = (key: string) => found[key] ? <span className="mt-1 block text-[10px] text-white/35">PDF: &ldquo;{found[key].source}&rdquo;</span> : null;
+  const source = (key: string) => found[key] ? <span className="mt-1 block text-[10px] text-white/35" data-source={key}>PDF: &ldquo;{found[key].source}&rdquo;</span> : null;
   const savedUrl = record.verificationUrl;
   const urlUnsaved = form.verificationUrl !== (savedUrl ?? "");
   const rev = record.pendingRevision;
+  const revUrl = rev ? ((rev.patch.verificationUrl as string | undefined) ?? savedUrl) : null;
+  const discrepancies = (rev ? (rev.patch.extraction as CoaRecord["extraction"] | undefined)?.discrepancies : undefined) ?? record.extraction?.discrepancies ?? [];
 
   return (
     <div className="command-panel p-6" data-editor={id}>
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <p className="text-xs uppercase tracking-[0.2em] text-white/40">
-          Certificate — {record.compoundName ?? "product not set"} {record.sizeLabel ?? ""} · lot {record.lotNumber ?? "—"} {record.isTest && <span className="text-[var(--x-warning)]">· TEST DATA</span>}
+          Certificate — {record.compoundName ?? "product not set"} {record.strengthLabel ?? ""} · lot {record.lotNumber ?? "—"} {record.entryKind && <span>· {ENTRY_KIND_LABELS[record.entryKind]}</span>} {record.isTest && <span className="text-[var(--x-warning)]">· TEST DATA</span>}
           {record.isPublished && <span className="text-[var(--x-gold)]"> · PUBLISHED</span>}
+          {record.corrected && <span> · corrected laboratory report</span>}
           {record.deletedAt && <span className="text-[var(--x-negative)]"> · DELETED</span>}
         </p>
         <div className="flex gap-2">
@@ -526,7 +674,6 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
         </div>
       </div>
       {record.file && <p className="mt-1 text-[11px] text-white/40">{record.file.fileName} · {(record.file.sizeBytes / 1024).toFixed(0)} KB · {record.file.pageCount ?? "?"} page(s) · SHA-256 {record.file.sha256.slice(0, 16)}…</p>}
-      {record.lot && <p className="mt-1 text-[11px] text-white/40">Lot chronology: first uploaded {when(record.lot.firstUploadedAt)} ({record.lot.chronologySource === "backfill" ? "from existing records" : "upload"}){record.lot.needsReview ? ` · needs review: ${record.lot.reviewNote}` : ""}</p>}
       {record.approvalStatus === "rejected" && <p className="mt-3 text-xs text-[var(--x-negative)]">Rejected: {record.rejectionReason}. This record is closed.</p>}
       {record.deletedAt && <p className="mt-3 text-xs text-[var(--x-negative)]">Deleted {when(record.deletedAt)} by {record.deletedBy}. Restore it from the list to edit or publish it again.</p>}
 
@@ -534,58 +681,71 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
       {err && <p role="alert" className="mt-4 border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">{err}</p>}
       {dirty && <p className="mt-3 text-[11px] text-[var(--x-warning)]">Unsaved changes.</p>}
 
-      {record.openAlert && (
-        <div className="mt-4 border border-[var(--x-negative)]/60 p-4 text-xs" data-record-alert>
-          <p className="font-semibold uppercase tracking-[0.14em] text-[var(--x-negative)]">Quality alert — review inventory / remove from sale</p>
-          <p className="mt-1 text-white/70">{Array.isArray((record.openAlert.details as { failed?: string[] })?.failed) ? (record.openAlert.details as { failed: string[] }).failed.join(" ") : record.openAlert.reason}</p>
-          <p className="mt-1 text-white/50">Raised {when(record.openAlert.createdAt)}. Inventory, availability and checkout were not changed — do that in Inventory if needed.</p>
+      {record.openAlerts.map((a) => (
+        <div key={a.id} className="mt-4 border border-[var(--x-negative)]/60 p-4 text-xs" data-record-alert={a.id}>
+          <p className="font-semibold uppercase tracking-[0.14em] text-[var(--x-negative)]">{alertTitle(a)}</p>
+          <p className="mt-1 text-white/70">{alertText(a)}</p>
+          <p className="mt-1 text-white/50">Raised {when(a.createdAt)}{(a.details as { stage?: string } | null)?.stage ? ` at ${(a.details as { stage: string }).stage.replace(/_/g, " ")}` : ""}. The finding stays as reported; acknowledging records your review only.</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <input value={alertNote} onChange={(e) => setAlertNote(e.target.value)} placeholder="What was done (e.g. removed from sale)" className="input-field max-w-md" aria-label="Inventory alert acknowledgment" />
-            <button type="button" disabled={busy || alertNote.trim().length < 3} onClick={() => send({ action: "acknowledge_alert", reason: alertNote }, "Inventory alert acknowledged.")} className={BUTTON}>Acknowledge alert</button>
+            <input value={alertNotes[a.id] ?? ""} onChange={(e) => setAlertNotes({ ...alertNotes, [a.id]: e.target.value })} placeholder="Your review of the finding" className="input-field max-w-md" aria-label="Quality alert acknowledgment" />
+            <button type="button" disabled={busy || (alertNotes[a.id] ?? "").trim().length < 3} onClick={() => send({ action: "acknowledge_alert", reason: alertNotes[a.id], payload: { alertId: a.id } }, "Laboratory quality alert acknowledged. The finding is unchanged.")} className={BUTTON} data-acknowledge-alert>Acknowledge alert</button>
+          </div>
+        </div>
+      ))}
+
+      {rev && (
+        <div className="mt-4 border border-[var(--x-warning)]/50 p-4 text-xs" data-pending-revision>
+          <p className="font-semibold uppercase tracking-[0.14em] text-[var(--x-warning)]">Pending {rev.kind === "correction" ? "corrected laboratory report" : "revision"} — not public yet</p>
+          <p className="mt-1 text-white/60">The published version (PDF, report number, link, dates and findings) stays public until you publish this. Saved {when(rev.createdAt)} by {rev.createdBy}.</p>
+          <ul className="mt-2 space-y-0.5 text-white/70">
+            {Object.entries(rev.patch).filter(([k]) => FIELD_LABELS[k]).map(([k, v]) => (
+              <li key={k}>{FIELD_LABELS[k]}: <span className="text-white/40">{k === "testResults" ? `${((record as Record<string, unknown>)[k] as unknown[] | null)?.length ?? 0} finding(s)` : JSON.stringify((record as Record<string, unknown>)[k] ?? null)}</span> → {k === "testResults" ? `${(v as unknown[] | null)?.length ?? 0} finding(s)` : JSON.stringify(v)}</li>
+            ))}
+            {rev.fileId && <li>New PDF: <a href={`/api/executive/certificates/${id}/pdf?revision=1`} target="_blank" rel="noopener" className="underline underline-offset-2">open corrected PDF</a> (replaces the published PDF on publication)</li>}
+          </ul>
+          <p className={`mt-2 ${rev.reviewStatus === "reviewed" ? "text-[var(--x-positive)]" : "text-[var(--x-warning)]"}`}>{rev.reviewStatus === "reviewed" ? "Revision reviewed." : "Revision not reviewed yet."} {rev.linkConfirmed ? "Its laboratory link is confirmed for its PDF, report and laboratory." : "Its laboratory link must be confirmed for its PDF, report and laboratory."}</p>
+          <p className={`mt-1 ${rev.approvedAt ? "text-[var(--x-positive)]" : "text-[var(--x-warning)]"}`} data-revision-approval>
+            {rev.approvedAt
+              ? `${rev.kind === "correction" ? "Corrected report" : "Revision"} approved by ${rev.approvedBy} on ${when(rev.approvedAt)}.`
+              : `${rev.kind === "correction" ? "Corrected report" : "Revision"} not approved yet: approve it after review, link confirmation and findings, then publish it. Any later change withdraws the approval.`}
+          </p>
+          <div className="mt-3"><IssueList issues={rev.issues} acknowledged={record.warningsAcknowledged} /></div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" disabled={busy || rev.reviewStatus === "reviewed" || dirty} onClick={() => send({ action: "review_revision" }, "Revision marked reviewed.")} className={BUTTON}>Mark revision reviewed</button>
+            <a href={revUrl ?? undefined} target="_blank" rel="noopener noreferrer" onClick={(e) => { if (!revUrl) { e.preventDefault(); return; } setOpenedRevUrl(revUrl); }} className={`${BUTTON} ${!revUrl ? "pointer-events-none opacity-30" : ""}`} data-open-revision-link>Open laboratory link</a>
+            <button type="button" disabled={busy || !revUrl || openedRevUrl !== revUrl || rev.linkConfirmed} title={openedRevUrl !== revUrl ? "Open the link first" : ""} onClick={() => send({ action: "confirm_revision_link", url: openedRevUrl }, "Laboratory link confirmed for the corrected report.")} className={BUTTON} data-confirm-revision-link>Confirm laboratory link</button>
+            <button type="button" disabled={busy || dirty || !rev.canApprove} onClick={() => send({ action: "approve_revision" }, rev.kind === "correction" ? "Corrected report approved. It is not public until you publish it." : "Revision approved. It is not public until you publish it.")} className={BUTTON} data-approve-revision>{rev.kind === "correction" ? "Approve corrected report" : "Approve revision"}</button>
+            <button type="button" disabled={busy || !rev.canPublish} onClick={() => send({ action: "publish_revision" }, rev.kind === "correction" ? "Corrected report published. The previous version and its PDF are no longer public; they are kept privately." : "Revision published.")} className={PRIMARY} data-publish-revision>Publish {rev.kind === "correction" ? "correction" : "revision"}</button>
+            <button type="button" disabled={busy} onClick={() => send({ action: "discard_revision" }, "Revision discarded.")} className={BUTTON}>Discard</button>
           </div>
         </div>
       )}
 
-      {rev && (
-        <div className="mt-4 border border-[var(--x-warning)]/50 p-4 text-xs" data-pending-revision>
-          <p className="font-semibold uppercase tracking-[0.14em] text-[var(--x-warning)]">Pending {rev.kind === "correction" ? "corrected report" : "revision"} — not public yet</p>
-          <p className="mt-1 text-white/60">The published version stays public until you publish this. Saved {when(rev.createdAt)} by {rev.createdBy}.</p>
-          <ul className="mt-2 space-y-0.5 text-white/70">
-            {Object.entries(rev.patch).filter(([k]) => !["extraction", "reviewStatus", "manualFields"].includes(k)).map(([k, v]) => (
-              <li key={k}>{k}: <span className="text-white/40">{JSON.stringify((record as Record<string, unknown>)[k] ?? null)}</span> → {JSON.stringify(v)}</li>
-            ))}
-            {rev.fileId && <li>New PDF: <a href={`/api/executive/certificates/${id}/pdf?revision=1`} target="_blank" rel="noopener" className="underline underline-offset-2">open corrected PDF</a> (replaces the published PDF on publication)</li>}
-          </ul>
-          <div className="mt-3"><IssueList issues={rev.issues} acknowledged={record.warningsAcknowledged} /></div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" disabled={busy || !rev.canPublish} onClick={() => send({ action: "publish_revision" }, rev.kind === "correction" ? "Corrected report published. The previous version and its PDF are no longer public." : "Revision published.")} className={PRIMARY}>Publish revision</button>
-            <button type="button" disabled={busy} onClick={() => send({ action: "discard_revision" }, "Revision discarded.")} className={BUTTON}>Discard revision</button>
-          </div>
-        </div>
-      )}
+      <IdentityResolver issues={[...record.issues, ...(rev?.issues ?? [])]} busy={busy} onResolve={(code, resolution, note) => send({ action: "resolve_identity", reason: note, payload: { code, resolution } }, "Identity finding resolved (recorded in the audit trail).")} />
 
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <label className="block">
           <span className={LABEL}>VeriCert lot number</span>
-          <input value={form.lotNumber} disabled={locked} onChange={(e) => set("lotNumber", e.target.value)} className="input-field mt-1 font-mono" aria-label="VeriCert lot number" />
+          <input value={form.lotNumber} disabled={locked || record.entryKind === "retest"} onChange={(e) => set("lotNumber", e.target.value)} className="input-field mt-1 font-mono" aria-label="VeriCert lot number" />
           {source("lotNumber")}
+          {record.entryKind === "retest" && <span className="mt-1 block text-[10px] text-white/35">A retest keeps its lot.</span>}
         </label>
         <label className="block">
           <span className={LABEL}>Product</span>
-          <select value={form.productSlug} disabled={locked} onChange={(e) => { set("productSlug", e.target.value); set("sizeLabel", ""); }} className="input-field mt-1" aria-label="Product">
+          <select value={form.productSlug} disabled={locked} onChange={(e) => { set("productSlug", e.target.value); set("strengthId", ""); }} className="input-field mt-1" aria-label="Product">
             <option value="">— choose —</option>
             {overview.products.map((p) => <option key={p.slug} value={p.slug}>{p.name}</option>)}
           </select>
           {source("compoundName")}
         </label>
         <label className="block">
-          <span className={LABEL}>Strength (size)</span>
-          <select value={form.sizeLabel} disabled={locked || !product} onChange={(e) => set("sizeLabel", e.target.value)} className="input-field mt-1" aria-label="Strength">
+          <span className={LABEL}>Strength</span>
+          <select value={form.strengthId} disabled={locked || !product} onChange={(e) => set("strengthId", e.target.value)} className="input-field mt-1" aria-label="Strength">
             <option value="">— choose —</option>
-            {product?.sizes.map((s) => <option key={s} value={s}>{s}</option>)}
+            {product?.strengths.map((s) => <option key={s.id} value={s.id}>{s.label}{s.active ? "" : " (inactive)"}</option>)}
+            {form.strengthId && product && !product.strengths.some((s) => s.id === form.strengthId) && <option value={form.strengthId}>(not a strength of this product)</option>}
           </select>
           {source("strength")}
-          {product && <span className="mt-1 block text-[10px] text-white/35">Catalog lots: {product.batchNumbers.join(", ") || "none"}</span>}
         </label>
         <label className="block">
           <span className={LABEL}>Laboratory</span>
@@ -597,25 +757,25 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
         </label>
         <div>{input("labReportId", "Laboratory report number")}{source("labReportId")}</div>
         <div>{input("appearance", "Appearance")}{source("appearance")}</div>
-        <div>{input("testedOn", "Date tested", { type: "date", max: overview.serverToday })}{source("testedOn")}</div>
-        <div>{input("issuedOn", "Date issued", { type: "date", max: overview.serverToday })}{source("issuedOn")}</div>
+        <div>{input("testedOn", "Date tested", { type: "date" })}{source("testedOn")}</div>
+        <div>{input("issuedOn", "Date issued", { type: "date" })}{source("issuedOn")}</div>
         <div />
         <div>{input("purityResult", "Purity result (as printed)")}{source("purityResult")}</div>
         <div>{input("purityPercent", "Purity figure (%) — only if the printed result isn't a single number", { inputMode: "decimal" })}</div>
         <div />
-        <div>{input("quantityResult", "Active peptide quantity (as printed)")}{source("quantityResult")}</div>
+        <div>{input("quantityResult", "Measured quantity (as printed — never the label claim)")}{source("quantityResult")}</div>
         <div>{input("quantityMg", "Quantity figure (mg) — only if the printed result isn't a single number", { inputMode: "decimal" })}</div>
         <div />
         <div className="sm:col-span-2" data-lab-link>
           {input("verificationUrl", "Laboratory verification link (exact certificate record)", { type: "url", placeholder: "https://…" })}
           {source("verificationUrl")}
-          <p className="mt-1 text-[11px] text-white/50">{linkCheckWording(record)}{record.verificationCheckedAt ? ` (checked ${when(record.verificationCheckedAt)})` : ""}</p>
+          {record.verificationDisabledAt && <p className="mt-1 text-[11px] text-[var(--x-negative)]">Disabled for security {when(record.verificationDisabledAt)} by {record.verificationDisabledBy}: {record.verificationDisabledReason}</p>}
           <p className={`mt-1 text-[11px] ${record.linkConfirmed ? "text-[var(--x-positive)]" : "text-[var(--x-warning)]"}`} data-link-confirmation>
             {record.linkConfirmed
-              ? `Confirmed by ${record.linkConfirmedBy} on ${when(record.linkConfirmedAt)} — shows report ${record.linkConfirmedReportId}.`
+              ? `Confirmed by ${record.linkConfirmedBy} on ${when(record.linkConfirmedAt)} — shows report ${record.linkConfirmedReportId}, for this PDF and laboratory (${record.laboratoryName ?? "—"}).`
               : record.linkConfirmedAt
-                ? "The link or report number changed since it was confirmed — open it and confirm again."
-                : "Not confirmed yet: open the link, check it shows this report, then confirm."}
+                ? "The PDF, the link, the report number or the laboratory changed since it was confirmed — open it and confirm again."
+                : "Not confirmed yet: open the link, compare it with the PDF, then confirm."}
           </p>
           {urlUnsaved && <p className="mt-1 text-[11px] text-[var(--x-warning)]">Save the new link before opening and confirming it.</p>}
         </div>
@@ -633,44 +793,32 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
           </a>
           <button
             type="button"
-            disabled={busy || locked || !savedUrl || urlUnsaved || openedUrl !== savedUrl || record.linkConfirmed}
+            disabled={busy || locked || !savedUrl || urlUnsaved || openedUrl !== savedUrl || record.linkConfirmed || Boolean(record.verificationDisabledAt)}
             title={openedUrl !== savedUrl ? "Open the link first" : ""}
-            onClick={() => send({ action: "confirm_link", url: openedUrl }, "Laboratory link confirmed for this report.")}
+            onClick={() => send({ action: "confirm_link", url: openedUrl }, "Laboratory link confirmed for this report and this PDF.")}
             className={BUTTON}
             data-confirm-lab-link
           >
             Confirm laboratory link
           </button>
-          <button type="button" disabled={busy || !savedUrl} onClick={() => send({ action: "check_link" }, "Automatic check done (information only).")} className={BUTTON}>Automatic check</button>
         </div>
-        <label className="block">
-          <span className={LABEL}>Inventory availability</span>
-          <select value={form.inventoryStatus} disabled={Boolean(record.deletedAt)} onChange={(e) => set("inventoryStatus", e.target.value)} className="input-field mt-1" aria-label="Inventory availability">
-            <option value="auto">Automatic (from catalog and stock)</option>
-            <option value="available">Available</option>
-            <option value="unavailable">Not currently available</option>
-          </select>
-        </label>
-        <label className="input-field flex items-center gap-3 self-end">
-          <input type="checkbox" checked={form.historical} disabled={Boolean(record.deletedAt)} onChange={(e) => set("historical", e.target.checked)} className="h-4 w-4" aria-label="Historical lot" />
-          <span className="text-sm text-white/70">Historical lot (sold out / disposed)</span>
-        </label>
-        <div>{input("dispositionOn", "Final disposition date", { type: "date" })}</div>
       </div>
 
-      {/* Additional tests */}
+      {/* Laboratory findings */}
       <div className="mt-6">
-        <p className={LABEL}>Additional tests (as reported on the certificate)</p>
+        <p className={LABEL}>Laboratory findings (as reported on the certificate)</p>
         <div className="mt-2 space-y-2">
           {form.testResults.map((t, i) => (
-            <div key={i} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_1fr_160px_auto]">
+            <div key={i} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_0.8fr_1fr_0.8fr_160px_auto]" data-test-row={t.key}>
               <input value={t.name} disabled={locked} onChange={(e) => set("testResults", form.testResults.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} className="input-field" aria-label={`Test ${i + 1} name`} />
               <input value={t.method ?? ""} disabled={locked} placeholder="Method" onChange={(e) => set("testResults", form.testResults.map((x, j) => (j === i ? { ...x, method: e.target.value || null } : x)))} className="input-field" aria-label={`Test ${i + 1} method`} />
-              <input value={t.result ?? ""} disabled={locked} placeholder="Result as printed" onChange={(e) => set("testResults", form.testResults.map((x, j) => (j === i ? { ...x, result: e.target.value || null } : x)))} className="input-field" aria-label={`Test ${i + 1} result`} />
-              <select value={t.status} disabled={locked} onChange={(e) => set("testResults", form.testResults.map((x, j) => (j === i ? { ...x, status: e.target.value as TestStatus } : x)))} className="input-field" aria-label={`Test ${i + 1} status`}>
+              <input value={t.result ?? ""} disabled={locked} placeholder="Result as printed" onChange={(e) => set("testResults", form.testResults.map((x, j) => (j === i ? { ...x, result: e.target.value || null, numeric: null, unit: null, qualifier: null } : x)))} className="input-field" aria-label={`Test ${i + 1} result`} />
+              <input value={t.limit ?? ""} disabled={locked} placeholder="Limit as printed" onChange={(e) => set("testResults", form.testResults.map((x, j) => (j === i ? { ...x, limit: e.target.value || null } : x)))} className="input-field" aria-label={`Test ${i + 1} limit`} />
+              <select value={t.status} disabled={locked} onChange={(e) => set("testResults", form.testResults.map((x, j) => (j === i ? { ...x, status: e.target.value as TestStatus } : x)))} className="input-field" aria-label={`Test ${i + 1} laboratory status`}>
                 {TEST_STATUSES.map((s) => <option key={s} value={s}>{TEST_STATUS_LABELS[s]}</option>)}
               </select>
               <button type="button" disabled={locked} onClick={() => set("testResults", form.testResults.filter((_, j) => j !== i))} className={BUTTON}>Remove</button>
+              {t.source && <span className="block text-[10px] text-white/35 sm:col-span-6">PDF: &ldquo;{t.source}&rdquo;{t.reportedStatus ? ` · laboratory status printed: “${t.reportedStatus}”` : ""}</span>}
             </div>
           ))}
         </div>
@@ -679,30 +827,48 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
             <button key={k.key} type="button" disabled={locked} onClick={() => set("testResults", [...form.testResults, { key: k.key, name: k.name, method: null, result: null, status: "requires_review" }])} className={BUTTON}>+ {k.name}</button>
           ))}
         </div>
+        <p className="mt-2 text-[11px] text-white/40">The status is the laboratory&apos;s reported status. A blank result is never a pass; &ldquo;Not detected&rdquo; stays &ldquo;Not detected&rdquo;.</p>
       </div>
 
+      <LotDetails
+        key={`${record.lot?.id ?? "none"}-${record.lot?.metadataUpdatedAt ?? ""}-${record.lot?.effectiveSetAt ?? ""}`}
+        lot={record.lot}
+        cap={record.cap}
+        crimp={record.crimp}
+        historical={record.entryKind === "historical_lot"}
+        disabled={locked}
+        busy={busy}
+        onSave={(action, payload, why) => send({ action, payload, reason: why }, action === "set_lot_colors" ? "Lot colors saved." : "Effective date saved.")}
+      />
+
       <div className="mt-6 flex flex-wrap gap-3">
-        <button type="button" disabled={busy || locked} onClick={save} className={PRIMARY}>{busy ? "Working…" : "Save changes"}</button>
+        <button type="button" disabled={busy || locked} onClick={save} className={PRIMARY}>{busy ? "Working…" : "Save draft"}</button>
         <button type="button" disabled={busy || locked || record.approvalStatus !== "pending" || record.reviewStatus === "reviewed" || dirty} onClick={() => send({ action: "mark_reviewed" }, "Marked reviewed.")} className={PRIMARY}>Mark reviewed</button>
-        <button type="button" disabled={busy || !record.canApprove || dirty} onClick={() => send({ action: "approve" }, "Approved. Publish it to make it public.")} className={PRIMARY}>Approve</button>
-        {record.isPublished ? (
-          <button type="button" disabled={busy} onClick={() => send({ action: "unpublish" }, "Unpublished — removed from the public search, lot page and PDF link.")} className={PRIMARY}>Unpublish</button>
-        ) : (
-          <button type="button" disabled={busy || !record.canPublish || dirty} onClick={() => send({ action: "publish" }, "Published.")} className={PRIMARY} title={record.isTest ? "Test records are never published" : ""}>Publish</button>
+        <button type="button" disabled={busy || !record.canApprove || dirty} onClick={() => send({ action: "approve" }, "Approved — publication is authorized. Approval doesn't mean every finding passed.")} className={PRIMARY} title="Authorizes publication; it is not a statement that every laboratory finding passed">Approve</button>
+        {!record.isPublished && (
+          <button type="button" disabled={busy || !record.canPublish || dirty} onClick={() => send({ action: "publish" }, "Published.")} className={PRIMARY} title={record.isTest ? "Test records are never published" : ""} data-publish>Publish</button>
         )}
-        <button type="button" disabled={busy || Boolean(record.deletedAt)} onClick={openPreview} className={PRIMARY}>Preview public view</button>
-        <button type="button" disabled={busy || locked || !record.fileId} onClick={() => correctionInput.current?.click()} className={PRIMARY}>Upload corrected PDF</button>
+        <button type="button" disabled={busy || Boolean(record.deletedAt)} onClick={openPreview} className={PRIMARY} data-preview>Preview</button>
+        <button type="button" disabled={busy || locked || !record.fileId || dirty} onClick={() => send({ action: "reextract" }, "Re-extracted. Fields you set by hand were kept; any different reading is listed below.")} className={PRIMARY} data-reextract>Re-extract PDF</button>
+        <button type="button" disabled={busy || locked || !record.fileId} onClick={() => correctionInput.current?.click()} className={PRIMARY}>Replace with corrected PDF</button>
         <input ref={correctionInput} type="file" accept="application/pdf" className="hidden" aria-label="Corrected certificate PDF" onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadCorrection(f); e.target.value = ""; }} />
         {!record.deletedAt && <button type="button" disabled={busy} onClick={() => setConfirmDelete(true)} className={DANGER}>Delete COA</button>}
       </div>
+      {record.isPublished && (
+        <div className="mt-3 flex flex-wrap items-center gap-2" data-withdraw>
+          <input value={withdrawReason} onChange={(e) => setWithdrawReason(e.target.value)} placeholder="Reason for withdrawing (required)" className="input-field max-w-md" aria-label="Withdrawal reason" />
+          <button type="button" disabled={busy || withdrawReason.trim().length < 3} onClick={() => send({ action: "unpublish", reason: withdrawReason }, "Withdrawn — removed from the public search, lot page and PDF link. The document and its history are kept privately.")} className={BUTTON}>Withdraw (unpublish)</button>
+          <span className="text-[11px] text-white/40">Unfavourable laboratory findings are not, by themselves, a reason to withdraw genuine documentation.</span>
+        </div>
+      )}
       {confirmDelete && (
         <DeleteConfirm
           r={record}
           busy={busy}
           onCancel={() => setConfirmDelete(false)}
-          onConfirm={async () => {
+          onConfirm={async (why) => {
             setBusy(true);
-            const res = await fetch(`/api/executive/certificates/${id}`, { method: "DELETE" });
+            const res = await fetch(`/api/executive/certificates/${id}?reason=${encodeURIComponent(why)}`, { method: "DELETE" });
             const json = await res.json().catch(() => ({}));
             setBusy(false); setConfirmDelete(false);
             if (!res.ok) { setErr(json.error ?? "Couldn't delete."); return; }
@@ -721,7 +887,7 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
       {/* Validation */}
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div>
-          <p className={LABEL}>Checks against acceptance criteria (advisory)</p>
+          <p className={LABEL}>VeriCert acceptance criteria (advisory — not the laboratory&apos;s own status)</p>
           {record.checks.length === 0 ? <p className="mt-2 text-xs text-white/50">No criteria apply to this product, or no product is set.</p> : (
             <ul className="mt-2 space-y-1 text-xs">
               {record.checks.map((c) => (
@@ -736,7 +902,7 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
           {[...record.unacknowledged, ...(rev?.unacknowledged ?? [])].length > 0 && !locked && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <input value={ackNote} onChange={(e) => setAckNote(e.target.value)} placeholder="Note (optional)" className="input-field max-w-xs" aria-label="Acknowledgment note" />
-              <button type="button" disabled={busy || dirty} onClick={() => send({ action: "acknowledge_warnings", reason: ackNote }, "Quality warnings acknowledged.")} className={BUTTON} data-acknowledge-warnings>Acknowledge warnings</button>
+              <button type="button" disabled={busy || dirty} onClick={() => send({ action: "acknowledge_warnings", reason: ackNote }, "Findings acknowledged. The results themselves are unchanged.")} className={BUTTON} data-acknowledge-warnings>Acknowledge findings</button>
             </div>
           )}
           {record.warningsAcknowledgedAt && <p className="mt-2 text-[11px] text-white/40">Last acknowledged by {record.warningsAcknowledgedBy} on {when(record.warningsAcknowledgedAt)}.</p>}
@@ -744,41 +910,59 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
         <div>
           <p className={LABEL}>Extraction ({record.extraction?.method ?? "none"}{record.extraction?.model ? `, ${record.extraction.model}` : ""})</p>
           {record.extraction ? (
-            <div className="mt-2 space-y-2 text-xs text-white/60">
+            <div className="mt-2 space-y-2 text-xs text-white/60" data-extraction>
               <p>Found in the PDF: {Object.keys(record.extraction.found).join(", ") || "nothing"}.</p>
-              {record.extraction.missing.length > 0 && <p>Not in the PDF (left empty): {record.extraction.missing.join(", ")}.</p>}
+              {record.extraction.missing.length > 0 && <p>Not in the PDF, or not read reliably (left empty): {record.extraction.missing.join(", ")}.</p>}
               {record.extraction.rejected.map((r, n) => <p key={n} className="text-[var(--x-warning)]">Discarded {r.field} &ldquo;{r.value}&rdquo;: {r.reason}.</p>)}
-              {record.extraction.notes.map((note, n) => <p key={n}>{note}</p>)}
+              {record.extraction.notes.filter((n) => !/not on the certificate/.test(n)).map((note, n) => <p key={n}>{note}</p>)}
               {record.manualFields.length > 0 && <p className="text-white/45">Set by hand (extraction never overwrites): {record.manualFields.join(", ")}.</p>}
             </div>
           ) : <p className="mt-2 text-xs text-white/50">No extraction.</p>}
+          {discrepancies.length > 0 && !locked && (
+            <div className="mt-3 border border-[var(--x-warning)]/40 p-3 text-xs" data-discrepancies>
+              <p className="text-[var(--x-warning)]">The PDF reads differently from values set by hand. Nothing was replaced; choose any extracted value to accept.</p>
+              {discrepancies.map((d) => (
+                <label key={d.field} className="mt-2 flex items-start gap-2 text-white/70">
+                  <input type="checkbox" checked={accept.includes(d.field)} onChange={(e) => setAccept(e.target.checked ? [...accept, d.field] : accept.filter((x) => x !== d.field))} className="mt-0.5 h-4 w-4" aria-label={`Accept extracted ${d.field}`} />
+                  <span>{d.field}: “{d.current ?? "—"}” → <span className="text-white">“{d.extracted}”</span><span className="block text-[10px] text-white/40">PDF: “{d.source}”</span></span>
+                </label>
+              ))}
+              <button type="button" disabled={busy || !accept.length || dirty} onClick={async () => { if (await send({ action: "accept_extracted", payload: { fields: accept } }, "Extracted values accepted.")) setAccept([]); }} className={`${BUTTON} mt-2`}>Accept selected extracted values</button>
+            </div>
+          )}
           <p className={`${LABEL} mt-5`}>Audit trail</p>
           <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto text-[11px] text-white/50" data-audit>
-            {auditLog.map((a) => <li key={a.id}>{when(a.at)} · {a.actor} · {a.action}</li>)}
+            {auditLog.map((a) => <li key={a.id}>{when(a.at)} · {a.actor} · {a.action.replace(/_/g, " ")}</li>)}
           </ul>
         </div>
       </div>
 
-      {preview && <CertificateResultsDialog title="Preview public view — not public" groups={preview} onClose={() => setPreview(null)} />}
+      {preview && <CertificatePreviewDialog preview={preview} onClose={() => setPreview(null)} />}
     </div>
   );
 }
 
 // --- Laboratories and criteria -------------------------------------------------------------------------------------------
 
+type Affected = { published: { id: string; lotNumber: string | null; labReportId: string | null; url: string | null }[]; unpublished: { id: string; lotNumber: string | null; labReportId: string | null; url: string | null }[] };
+
 function Settings({ overview, onChanged }: { overview: Overview; onChanged: () => Promise<void> }) {
   const [lab, setLab] = useState({ id: "", name: "", hosts: "", note: "" });
   const [crit, setCrit] = useState({ productSlug: "*", applies: true, minPurity: "99.0", qMin: "100", qMax: "120", tests: "" });
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [affected, setAffected] = useState<Affected | null>(null);
+  const [securityReason, setSecurityReason] = useState("");
 
-  async function post(body: object, ok: string) {
+  async function post(body: object, ok: string): Promise<boolean> {
     setMsg(null); setErr(null);
     const res = await fetch("/api/executive/certificates/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const json = await res.json().catch(() => ({}));
-    if (!res.ok) { setErr(json.error ?? "Couldn't save."); return; }
-    setMsg(ok);
+    if (!res.ok) { setErr(json.error ?? "Couldn't save."); if (json.affected) setAffected(json.affected); return false; }
+    setMsg(json.disabled ? `${ok} ${json.disabled} laboratory link(s) disabled for security; their PDFs remain available.` : ok);
+    setAffected(null); setSecurityReason("");
     await onChanged();
+    return true;
   }
   async function del(query: string, ok: string) {
     setMsg(null); setErr(null);
@@ -795,6 +979,7 @@ function Settings({ overview, onChanged }: { overview: Overview; onChanged: () =
       ? { productSlug: slug, applies: c.applies, minPurity: c.minPurityPercent?.toString() ?? "", qMin: c.quantityMinPercent?.toString() ?? "", qMax: c.quantityMaxPercent?.toString() ?? "", tests: c.requiredTests.join(", ") }
       : { productSlug: slug, applies: true, minPurity: "99.0", qMin: "100", qMax: "120", tests: "" });
   }
+  const labBody = (extra: object = {}) => ({ kind: "lab", id: lab.id || undefined, name: lab.name, verificationHosts: lab.hosts.split(","), accreditationNote: lab.note, ...extra });
 
   return (
     <div className="command-panel p-6">
@@ -810,7 +995,7 @@ function Settings({ overview, onChanged }: { overview: Overview; onChanged: () =
               <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-2 border-b border-white/5 pb-2">
                 <span className="text-white">{l.name}<span className="block text-[11px] text-white/45">Verification hosts: {l.verificationHosts.join(", ") || "none"}{l.accreditationNote ? ` · ${l.accreditationNote}` : ""}</span></span>
                 <span className="flex gap-2">
-                  <button type="button" onClick={() => setLab({ id: l.id, name: l.name, hosts: l.verificationHosts.join(", "), note: l.accreditationNote ?? "" })} className={BUTTON}>Edit</button>
+                  <button type="button" onClick={() => { setAffected(null); setLab({ id: l.id, name: l.name, hosts: l.verificationHosts.join(", "), note: l.accreditationNote ?? "" }); }} className={BUTTON}>Edit</button>
                   <button type="button" onClick={() => del(`lab=${l.id}`, "Laboratory removed.")} className={BUTTON}>Remove</button>
                 </span>
               </li>
@@ -821,9 +1006,21 @@ function Settings({ overview, onChanged }: { overview: Overview; onChanged: () =
             <input value={lab.hosts} onChange={(e) => setLab({ ...lab, hosts: e.target.value })} placeholder="Verification hosts, comma separated (e.g. verify.examplelab.com)" className="input-field" aria-label="Verification hosts" />
             <input value={lab.note} onChange={(e) => setLab({ ...lab, note: e.target.value })} placeholder="Accreditation and its scope, as the laboratory states it (optional)" className="input-field" aria-label="Accreditation note" />
             <div className="flex gap-2">
-              <button type="button" onClick={() => post({ kind: "lab", id: lab.id || undefined, name: lab.name, verificationHosts: lab.hosts.split(","), accreditationNote: lab.note }, "Laboratory saved.").then(() => setLab({ id: "", name: "", hosts: "", note: "" }))} className={BUTTON}>{lab.id ? "Save laboratory" : "Add laboratory"}</button>
-              {lab.id && <button type="button" onClick={() => setLab({ id: "", name: "", hosts: "", note: "" })} className={BUTTON}>Cancel</button>}
+              <button type="button" onClick={async () => { if (await post(labBody(), "Laboratory saved.")) setLab({ id: "", name: "", hosts: "", note: "" }); }} className={BUTTON}>{lab.id ? "Save laboratory" : "Add laboratory"}</button>
+              {lab.id && <button type="button" onClick={() => { setAffected(null); setLab({ id: "", name: "", hosts: "", note: "" }); }} className={BUTTON}>Cancel</button>}
             </div>
+            {affected && (
+              <div className="border border-[var(--x-negative)]/50 p-3 text-xs text-white/75" data-host-protection>
+                <p className="font-semibold text-[var(--x-negative)]">This change would remove a host that published certificates link to:</p>
+                <ul className="mt-1 space-y-0.5">{affected.published.map((r) => <li key={r.id} className="font-mono text-[11px]">lot {r.lotNumber ?? "—"} · report {r.labReportId ?? "—"} · {r.url}</li>)}</ul>
+                {affected.unpublished.length > 0 && <p className="mt-1 text-white/50">Also {affected.unpublished.length} unpublished record(s).</p>}
+                <p className="mt-2 text-white/60">Keep the host to leave these links working. Only if the domain has become unsafe, withdraw it as a security response: the links are disabled and shown as unavailable; the original PDFs stay available.</p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <input value={securityReason} onChange={(e) => setSecurityReason(e.target.value)} placeholder="Security reason (required)" className="input-field max-w-sm" aria-label="Security reason" />
+                  <button type="button" disabled={securityReason.trim().length < 3} onClick={async () => { if (await post(labBody({ securityReason }), "Laboratory saved.")) setLab({ id: "", name: "", hosts: "", note: "" }); }} className={DANGER}>Withdraw domain for security</button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
         <div>

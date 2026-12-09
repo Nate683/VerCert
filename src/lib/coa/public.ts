@@ -1,14 +1,14 @@
 import { listProducts } from "@/lib/products/store";
-import { nextFifoLots, withStock } from "@/lib/inventory";
+import { nextFifoLots } from "@/lib/inventory";
 import { strengthKey } from "@/lib/products/strengths";
-import { availabilityStatus, strengthStatus } from "@/lib/products/availability";
 import type { Product } from "@/lib/types";
-import { getRecord, listLabs, listLots, listPublishedRecords, pendingRevision } from "./store";
+import { correctedRecordIds, listCriteria, listLabs, listLots, listPublishedRecords } from "./store";
 import { pricedSizes } from "@/lib/products/pricing";
 import { buildGroups, searchCertificates, type CatalogCandidate, type Searchable, type SearchResult } from "./search";
 import { linkConfirmed } from "./validate";
 import { checkVerificationUrl } from "./verification-url";
-import type { CertificateGroup, CoaRecord, Laboratory, LotAvailability, PublicLot, PublicReport } from "./types";
+import { reportFindings, reportWarnings, revisionOf } from "./report-view";
+import type { AcceptanceCriteria, CertificateGroup, CoaRecord, Laboratory, PublicLot, PublicReport } from "./types";
 
 // Server-only. What the public can see of the certificate records, and nothing more.
 //
@@ -18,41 +18,29 @@ import type { CertificateGroup, CoaRecord, Laboratory, LotAvailability, PublicLo
 // path: search, autocomplete, lot pages or the PDF route. The single exception for test data is a local `next dev`
 // session started with COA_INCLUDE_TEST_RECORDS=1; NODE_ENV is "production" in every built deployment (including
 // Vercel previews), where the flag has no effect.
+//
+// Nothing here reads inventory, stock or availability EXCEPT the legacy connectivity functions further down
+// (strengthCertificates / certifiedStrengthIds — the product page's FIFO lot and the list indicator), which stay as
+// deployed until their own phases (owner decisions; Phase 3 and Phase 2). The shared, inventory-independent selection
+// is lib/coa/contract.ts.
 export function includeTestRecords(): boolean {
   return process.env.NODE_ENV === "development" && process.env.COA_INCLUDE_TEST_RECORDS === "1";
 }
 
 const norm = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
-// Whether a lot is currently sold, from the catalog and inventory (unless an administrator set it explicitly). Kept
-// for administrative display; the public results don't use it (current/historical comes from upload chronology).
-export function lotAvailability(record: CoaRecord, product: Product | undefined): LotAvailability {
-  if (record.historical) return "historical";
-  if (record.inventoryStatus === "available") return "available";
-  const lotListed = Boolean(product?.batchNumbers.some((b) => norm(b) === norm(record.lotNumber)));
-  if (record.inventoryStatus === "unavailable") return lotListed ? "unavailable" : "historical";
-  if (!product || !lotListed) return "historical";
-  // The record's own strength — by permanent id (Phase 1), the stored name only as a fallback.
-  const strength = record.strengthId
-    ? product.sizes.find((s) => s.id === record.strengthId)
-    : record.sizeLabel ? product.sizes.find((s) => s.label === record.sizeLabel) : undefined;
-  const sizeKey = strength?.label ?? record.sizeLabel;
-  const remaining = sizeKey ? product.sizeStock?.[sizeKey]?.remaining ?? 0 : product.stock?.remaining ?? 0;
-  // The record's own strength's status where it names one (Stage 1: status is per strength).
-  const status = strength ? strengthStatus(product, strength) : availabilityStatus(product);
-  const sold = product.active !== false && strength?.active !== false && status === "in_stock" && remaining > 0;
-  return sold ? "available" : "unavailable";
-}
-
-// The laboratory link the public may follow: the exact stored URL, only while a person's confirmation still matches
-// it and it still passes the address rules (https, the laboratory's allowlisted host, a specific record page).
-function publicLabUrl(record: CoaRecord, labs: Laboratory[]): string | null {
-  if (!record.verificationUrl || !linkConfirmed(record)) return null;
+// The independent laboratory link the public may follow: the exact stored URL, only while a person's confirmation
+// still matches it, it still passes the address rules, and its domain hasn't been withdrawn for security. When not,
+// the report says so explicitly (verificationAvailable: false) — it never just disappears.
+export function publicLabLink(record: CoaRecord, labs: Laboratory[]): { url: string | null; available: boolean } {
+  if (!record.verificationUrl || record.verificationDisabledAt || !linkConfirmed(record)) return { url: null, available: false };
   const lab = labs.find((l) => l.id === record.laboratoryId) ?? null;
-  return checkVerificationUrl(record.verificationUrl, lab, record).ok ? record.verificationUrl : null;
+  return checkVerificationUrl(record.verificationUrl, lab, record).ok ? { url: record.verificationUrl, available: true } : { url: null, available: false };
 }
 
-function toSearchable(record: CoaRecord, product: Product | undefined, labs: Laboratory[], pdfUrl: string): Searchable {
+export type SearchableContext = { labs: Laboratory[]; corrected: Set<string>; criteria: AcceptanceCriteria[]; withFindings?: boolean };
+
+export function toSearchable(record: CoaRecord, product: Product | undefined, ctx: SearchableContext, pdfUrl: string): Searchable {
   // The product's current name, plus the name stored on the certificate when it was associated — so a renamed product
   // stays findable by its earlier name. The PDF is never altered.
   const name = product?.name ?? record.compoundName ?? "Unknown compound";
@@ -60,6 +48,8 @@ function toSearchable(record: CoaRecord, product: Product | undefined, labs: Lab
   // The strength by its permanent id (Phase 1): its CURRENT name and SKU, so a rename never detaches a certificate.
   // The stored name is the fallback only for a record whose strength never resolved to an id.
   const strength = record.strengthId ? product?.sizes.find((s) => s.id === record.strengthId) : undefined;
+  const sizeLabel = strength?.label ?? record.sizeLabel;
+  const link = publicLabLink(record, ctx.labs);
   return {
     id: record.id,
     lotNumber: record.lotNumber ?? "",
@@ -68,9 +58,14 @@ function toSearchable(record: CoaRecord, product: Product | undefined, labs: Lab
     testedOn: record.testedOn,
     issuedOn: record.issuedOn,
     pdfUrl,
-    verificationUrl: publicLabUrl(record, labs),
+    verificationUrl: link.url,
+    verificationAvailable: link.available,
+    corrected: ctx.corrected.has(record.id),
+    revision: revisionOf(record),
+    warnings: reportWarnings(record, ctx.criteria, sizeLabel),
+    ...(ctx.withFindings ? { findings: reportFindings(record, ctx.criteria, sizeLabel) } : {}),
     compoundName: name + (record.isTest ? " [TEST DATA]" : ""),
-    sizeLabel: strength?.label ?? record.sizeLabel,
+    sizeLabel,
     sku: strength?.sku ?? record.sku,
     productSlug: record.productSlug,
     strengthId: record.strengthId,
@@ -79,19 +74,27 @@ function toSearchable(record: CoaRecord, product: Product | undefined, labs: Lab
   };
 }
 
-async function publishedSearchables(): Promise<Searchable[]> {
-  const [records, products, labs] = await Promise.all([listPublishedRecords(includeTestRecords()), listProducts({ includeInactive: true }).then(withStock), listLabs()]);
+export async function searchableContext(withFindings = false): Promise<SearchableContext> {
+  const [labs, corrected, criteria] = await Promise.all([listLabs(), correctedRecordIds(), listCriteria()]);
+  return { labs, corrected, criteria, withFindings };
+}
+
+// Every published, non-test report as a search item. Catalog identity only — no stock is read.
+export async function publishedSearchables(withFindings = false): Promise<Searchable[]> {
+  const [records, products, ctx] = await Promise.all([listPublishedRecords(includeTestRecords()), listProducts({ includeInactive: true }), searchableContext(withFindings)]);
   const bySlug = new Map(products.map((p) => [p.slug, p]));
   // Published regardless of catalog state: in stock, coming soon, out of stock, hidden or discontinued.
   return records
     .filter((r) => r.lotNumber)
-    .map((r) => toSearchable(r, r.productSlug ? bySlug.get(r.productSlug) : undefined, labs, `/api/verify/certificate/${r.id}`));
+    .map((r) => toSearchable(r, r.productSlug ? bySlug.get(r.productSlug) : undefined, ctx, `/api/verify/certificate/${r.id}`));
 }
 
 // Public certificate search — identical for every visitor, signed in or not (public certificate lookup needs no
 // account). The "no published certificate" catalog suggestions come from the active, on-sale products and carry
 // compound, strength and SKU only (no price, stock, slug or link). The catalog API itself stays gated.
-export async function searchPublic(q: string): Promise<SearchResult> {
+// opts.windowStart: the 12-month browsing window (lib/coa/contract.ts). The live endpoint passes none until Phase 2
+// switches the public presentation, so the deployed behavior is unchanged.
+export async function searchPublic(q: string, opts: { windowStart?: string } = {}): Promise<SearchResult> {
   const [items, catalog, lots] = await Promise.all([publishedSearchables(), listProducts(), listLots()]);
   const candidates: CatalogCandidate[] = catalog.flatMap((p) => {
     const sizes = pricedSizes(p);
@@ -105,16 +108,20 @@ export async function searchPublic(q: string): Promise<SearchResult> {
       sku: s ? s.sku ?? `${p.slug}-${s.label}`.toUpperCase().replace(/\s+/g, "") : null,
     }));
   });
-  return searchCertificates(q, items, lots, candidates);
+  return searchCertificates(q, items, lots, candidates, opts);
 }
 
-// The product + strength groups holding one lot number, for the permanent lot page (/lot/<lot>).
+// The product + strength groups holding one lot number, for the permanent lot page (/lot/<lot>). Exact lot lookup:
+// reaches a lot whatever its age; never substitutes another lot when there is none.
 export async function publicGroupsForLot(lot: string): Promise<CertificateGroup[]> {
   const [items, lots] = await Promise.all([publishedSearchables(), listLots()]);
-  const keys = new Set(items.filter((i) => norm(i.lotNumber) === norm(lot)).map((i) => `${i.productSlug ?? norm(i.compoundName)}|${norm(i.sizeLabel)}`));
-  const inGroups = items.filter((i) => keys.has(`${i.productSlug ?? norm(i.compoundName)}|${norm(i.sizeLabel)}`));
+  const hits = items.filter((i) => norm(i.lotNumber) === norm(lot));
+  const gid = (i: Searchable) => (i.strengthId ? `sid:${i.strengthId}` : `${i.productSlug ?? norm(i.compoundName)}|${norm(i.sizeLabel)}`);
+  const keys = new Set(hits.map(gid));
+  const inGroups = items.filter((i) => keys.has(gid(i)));
   return buildGroups(inGroups, lots).map((g) => ({ ...g, matchedLots: [lot] }));
 }
+
 
 // --- Certificate connectivity (Phases 2–4) --------------------------------------------------------------------------
 // Every customer-facing join between a certificate and the thing it certifies goes through the functions below. They
@@ -174,15 +181,15 @@ export type StrengthCertificates = {
 export async function strengthCertificates(product: Product): Promise<Record<string, StrengthCertificates>> {
   const sizes = product.sizes.filter((s) => s.id);
   if (!sizes.length) return {};
-  const [records, labs, lots, fifo] = await Promise.all([
-    listPublishedRecords(includeTestRecords()), listLabs(), listLots(), nextFifoLots(sizes.map((s) => s.id!)),
+  const [records, sctx, lots, fifo] = await Promise.all([
+    listPublishedRecords(includeTestRecords()), searchableContext(), listLots(), nextFifoLots(sizes.map((s) => s.id!)),
   ]);
   const out: Record<string, StrengthCertificates> = {};
   for (const size of sizes) {
     const recs = records.filter((r) => r.strengthId === size.id && r.productSlug === product.slug && r.lotNumber);
     if (!recs.length) continue;
     const byId = new Map(recs.map((r) => [r.id, r]));
-    const [group] = buildGroups(recs.map((r) => toSearchable(r, product, labs, `/api/verify/certificate/${r.id}`)), lots);
+    const [group] = buildGroups(recs.map((r) => toSearchable(r, product, sctx, `/api/verify/certificate/${r.id}`)), lots);
     if (!group) continue;
     const all = [group.current, ...group.historical].filter((l): l is PublicLot => Boolean(l));
     const shipping = fifo.get(size.id!);
@@ -203,28 +210,4 @@ export async function strengthCertificates(product: Product): Promise<Record<str
 export async function publicRecordById(id: string): Promise<CoaRecord | null> {
   const records = await listPublishedRecords(includeTestRecords());
   return records.find((r) => r.id === id) ?? null;
-}
-
-// ADMINISTRATIVE PREVIEW (Executive Office only — the caller must have checked the executive session). The real
-// customer-facing groups for this record's product + strength: what is published now, plus this record as it would
-// read once published (with its pending revision applied, if any). Works for drafts, pending revisions and synthetic
-// records. Changes nothing; the PDF links point at the administrator-only PDF route.
-export async function previewGroupsForRecord(id: string): Promise<CertificateGroup[] | null> {
-  const record = await getRecord(id);
-  if (!record || record.deletedAt) return null;
-  const revision = await pendingRevision(id);
-  const shown: CoaRecord = revision ? { ...record, ...(revision.patch as Partial<CoaRecord>), fileId: revision.fileId ?? record.fileId } : record;
-  if (!shown.lotNumber) return [];
-  const [published, products, labs, lots] = await Promise.all([listPublishedRecords(false), listProducts({ includeInactive: true }), listLabs(), listLots()]);
-  const bySlug = new Map(products.map((p) => [p.slug, p]));
-  // Same product + strength: by permanent strength id where both records have one (Phase 1), else by name as before.
-  const same = (r: CoaRecord) => r.productSlug === shown.productSlug &&
-    (r.strengthId && shown.strengthId ? r.strengthId === shown.strengthId : norm(r.sizeLabel) === norm(shown.sizeLabel));
-  const items = [
-    ...published.filter((r) => r.id !== id && same(r)).map((r) => toSearchable(r, bySlug.get(r.productSlug ?? ""), labs, `/api/verify/certificate/${r.id}`)),
-    // Preview shows the link as stored, confirmed or not, so the administrator can see what customers will open.
-    { ...toSearchable(shown, bySlug.get(shown.productSlug ?? ""), labs, `/api/executive/certificates/${id}/pdf${revision?.fileId ? "?revision=1" : ""}`), verificationUrl: shown.verificationUrl },
-  ];
-  // A preview of a record whose lot is new isn't in coa_lots yet: treat it as uploaded when the record was.
-  return buildGroups(items, lots).map((g) => ({ ...g, matchedLots: [shown.lotNumber!], preview: true }));
 }

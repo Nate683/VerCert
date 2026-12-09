@@ -1,5 +1,6 @@
-import { groupLots, lotKey } from "./chronology";
-import type { CertificateGroup, CoaLot, PublicReport } from "./types";
+import { applyWindow, groupLots, lotKey } from "./chronology";
+import { storedColor } from "./colors";
+import type { CertificateGroup, CoaLot, PublicLot, PublicReport } from "./types";
 
 // The one certificate search, used by the header's VERIFY BEFORE YOU BUY panel and the Every Lot Certified search on
 // /how-we-test (both through /api/verify/search, both rendering the same component). Pure; runs on the server over
@@ -26,6 +27,8 @@ export type Searchable = Omit<PublicReport, "testing"> & {
   strengthId?: string | null;
   aliases: string[];
   createdAt: string;
+  // Registered product page only (lib/coa/contract.ts "pdp" projection) — never copied into public search results.
+  findings?: unknown;
 };
 
 // A catalog product strength with no published certificate, built server-side from the active, on-sale products
@@ -126,8 +129,13 @@ function queryScore(query: string, item: Matchable): number {
   return Math.max(whole, andScore, joinedScore);
 }
 
+// The public key of a group (product + current strength name) — what the browser sees.
 const groupKeyOf = (i: { compoundName: string; sizeLabel: string | null; productSlug: string | null }) =>
   `${i.productSlug ?? compact(i.compoundName)}|${compact(i.sizeLabel ?? "")}`;
+// The AUTHORITATIVE grouping: the strength's permanent id (Phase 1). A legacy record whose strength never resolved to an
+// id falls back to product + name, as before. Server-only.
+const groupIdOf = (i: { compoundName: string; sizeLabel: string | null; productSlug: string | null; strengthId?: string | null }) =>
+  i.strengthId ? `sid:${i.strengthId}` : groupKeyOf(i);
 
 // Was the query aimed at a lot/report number (rather than a name)? Then only the matching lots are flagged. A query
 // that matches the product's name or an alias (e.g. "kpv", when lot numbers also start "KPV…") is a name search and
@@ -142,16 +150,27 @@ const isIdMatch = (query: string, item: Matchable) => {
   });
 };
 
-// Builds the customer-facing groups for a set of published reports (also used, with preview reports added, by the
-// administrative preview so both render identically).
-export function buildGroups(items: Searchable[], lots: CoaLot[], matched?: Map<string, Set<string>>): CertificateGroup[] {
+// Builds the customer-facing groups for a set of published reports — THE selection every surface uses (search, the
+// permanent lot page, the shared contract, the administrative preview), so all of them read identically.
+//   windowStart: apply the 12-month browsing window to historical lots (the current lot is always kept); lots outside it
+//                are counted in olderLotsAvailable (still reachable by exact lot number).
+//   withFindings: keep each report's structured findings (the registered product page's projection only).
+export function buildGroups(
+  items: Searchable[],
+  lots: CoaLot[],
+  matched?: Map<string, Set<string>>,
+  opts: { windowStart?: string; withFindings?: boolean; includeLots?: Set<string> } = {}
+): CertificateGroup[] {
   const byGroup = new Map<string, Searchable[]>();
-  for (const i of items) byGroup.set(groupKeyOf(i), [...(byGroup.get(groupKeyOf(i)) ?? []), i]);
-  return [...byGroup.entries()].map(([key, rs]) => {
-    const { current, historical } = groupLots(rs, lots);
-    const toLot = (g: NonNullable<typeof current>) => ({
-      lotNumber: g.lotNumber,
-      reports: g.reports.map((r) => ({
+  for (const i of items) byGroup.set(groupIdOf(i), [...(byGroup.get(groupIdOf(i)) ?? []), i]);
+  return [...byGroup.entries()].map(([gid, rs]) => {
+    const { current, historical: allHistorical } = groupLots(rs, lots);
+    const windowed = opts.windowStart ? applyWindow(allHistorical, opts.windowStart) : { inWindow: allHistorical, older: [] };
+    // An exact lot-number lookup reaches a lot outside the window (it keeps its place in the chronology).
+    const inWindow = allHistorical.filter((g) => windowed.inWindow.includes(g) || opts.includeLots?.has(g.lotKey));
+    const older = windowed.older.filter((g) => !opts.includeLots?.has(g.lotKey));
+    const toLot = (g: NonNullable<typeof current>): PublicLot => {
+      const reports: PublicReport[] = g.reports.map((r) => ({
         id: r.id,
         lotNumber: r.lotNumber,
         laboratoryName: r.laboratoryName,
@@ -161,23 +180,47 @@ export function buildGroups(items: Searchable[], lots: CoaLot[], matched?: Map<s
         testing: r.testing,
         pdfUrl: r.pdfUrl,
         verificationUrl: r.verificationUrl,
-      })),
-    });
+        ...(r.verificationAvailable !== undefined ? { verificationAvailable: r.verificationAvailable } : {}),
+        ...(r.corrected !== undefined ? { corrected: r.corrected } : {}),
+        ...(r.revision !== undefined ? { revision: r.revision } : {}),
+        ...(r.warnings !== undefined ? { warnings: r.warnings } : {}),
+        ...(opts.withFindings && r.findings !== undefined ? { findings: r.findings } : {}),
+      }));
+      return {
+        lotNumber: g.lotNumber,
+        reports,
+        // The newest genuine published testing is the lot's default report (owner decision 9).
+        defaultReportId: reports[0]?.id,
+        orderingAt: g.orderingAt,
+        firstEnteredAt: g.firstUploadedAt,
+        historicalEntry: Boolean(g.lot?.effectiveOrderingAt),
+        cap: g.lot ? storedColor(g.lot.capColor, g.lot.capSwatch) : null,
+        crimp: g.lot ? storedColor(g.lot.crimpColor, g.lot.crimpSwatch) : null,
+        // Every published warning in the lot, so choosing an older passing report can't hide a newer failure.
+        warnings: reports.flatMap((r) => r.warnings ?? []),
+      };
+    };
     const first = rs[0];
+    const key = groupKeyOf(first);
     return {
       key,
       compoundName: first.compoundName,
       sizeLabel: first.sizeLabel,
       sku: rs.find((r) => r.sku)?.sku ?? null,
       current: current ? toLot(current) : null,
-      historical: historical.map(toLot),
-      matchedLots: [...(matched?.get(key) ?? [])],
+      historical: inWindow.map(toLot),
+      matchedLots: [...(matched?.get(gid) ?? [])],
+      ...(opts.windowStart ? { olderLotsAvailable: older.length } : {}),
     };
   });
 }
 
 // `catalog` lists catalog strengths for "no published certificate" suggestions — the same for every visitor.
-export function searchCertificates(raw: string, items: Searchable[], lots: CoaLot[], catalog: CatalogCandidate[] = []): SearchResult {
+// opts.windowStart applies the 12-month browsing window (owner decision 8): a name, strength, SKU or report-number
+// search shows the current lot and the historical lots inside the window; a lot OUTSIDE the window is returned only
+// when the query is exactly its printed VeriCert lot number (never through ordinary browsing, and never replaced by an
+// unrelated current certificate). Phase 1 provides it; the public endpoint switches to it in Phase 2.
+export function searchCertificates(raw: string, items: Searchable[], lots: CoaLot[], catalog: CatalogCandidate[] = [], opts: { windowStart?: string } = {}): SearchResult {
   const query = raw.trim().slice(0, 80);
   const empty: SearchResult = { query, groups: [], exactLot: false, suggestions: [] };
   if (compact(query).length < 2) return empty;
@@ -192,14 +235,16 @@ export function searchCertificates(raw: string, items: Searchable[], lots: CoaLo
   // matched so the customer can tell them apart.
   const matched = new Map<string, Set<string>>();
   const order: string[] = [];
+  const exactKeys = new Set(items.filter((i) => lotKey(i.lotNumber).replace(/[^A-Z0-9]/g, "") === q.toUpperCase()).map((i) => lotKey(i.lotNumber)));
   for (const { item } of scored) {
-    const key = groupKeyOf(item);
+    const key = groupIdOf(item);
     if (!matched.has(key)) { matched.set(key, new Set()); order.push(key); }
     if (isIdMatch(query, item)) matched.get(key)!.add(item.lotNumber);
   }
-  const keep = new Set(order.slice(0, MAX_GROUPS));
-  const groups = buildGroups(items.filter((i) => keep.has(groupKeyOf(i))), lots, matched).sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
-  const exactLot = items.some((i) => lotKey(i.lotNumber).replace(/[^A-Z0-9]/g, "") === q.toUpperCase());
+  const groups = order.slice(0, MAX_GROUPS).flatMap((gid) =>
+    buildGroups(items.filter((i) => groupIdOf(i) === gid), lots, matched, { windowStart: opts.windowStart, includeLots: exactKeys })
+  );
+  const exactLot = exactKeys.size > 0;
 
   const suggestions: Suggestion[] = groups.slice(0, MAX_SUGGESTIONS).map((g) => ({
     kind: "certificate",

@@ -90,9 +90,9 @@ for (const [label, viewport] of [["desktop", DESKTOP], ["phone", PHONE]]) {
   check(`${label}: typing "bpc" finds BPC-157 with its strengths and prices exactly as the catalog`, Boolean(bpcRow) && JSON.stringify(bpcRow.strengths) === JSON.stringify(bpcApi.strengths.map((s) => `${s.label} · $${s.price.regularUsd.toFixed(2)}`)), JSON.stringify(bpcRow));
   check(`${label}: results show the existing product photo when there is one`, !bpcApi.imageUrl || bpcRow?.img, `imageUrl ${bpcApi.imageUrl ? "set" : "none"}`);
   check(`${label}: placeholder hidden while typing (no rotation)`, (await ph()) === null);
-  await retype(input, "300801-03-0"); await sleep(300);
+  await retype(input, "89030-95-5"); await sleep(300);
   const cas = await page.evaluate(() => [...document.querySelectorAll("[data-public-result]")].filter((e) => e.offsetParent !== null).map((e) => e.dataset.publicResult));
-  check(`${label}: search by CAS number (300801-03-0 → GHK-Cu first)`, cas[0] === "ghk-cu", cas.join(","));
+  check(`${label}: search by CAS number (89030-95-5 → GHK-Cu first)`, cas[0] === "ghk-cu", cas.join(","));
   await retype(input, "no dac"); await sleep(300);
   const alt = await page.evaluate(() => [...document.querySelectorAll("[data-public-result]")].filter((e) => e.offsetParent !== null).map((e) => e.dataset.publicResult));
   check(`${label}: search by alternate name ("no dac" → the CJC-1295 / Ipamorelin blend; the hidden CJC-1295 No DAC product never appears)`, alt.includes("cjc-1295-ipamorelin-blend") && !alt.includes("cjc-1295-no-dac"), alt.join(","));
@@ -183,7 +183,7 @@ for (const [label, viewport] of [["desktop", DESKTOP], ["phone", PHONE]]) {
   await page.goto(`${BASE}/shop/glow-blend`, { waitUntil: "networkidle0" });
   const g = await page.evaluate(() => { const s = document.querySelector("[data-blend-composition]"); if (!s) return null; const r = s.getBoundingClientRect();
     return { rows: [...s.querySelectorAll("dt")].map((d) => `${d.textContent}=${d.nextElementSibling.textContent}`), left: r.left, right: r.right, heroImg: Boolean(document.querySelector("main img")) }; });
-  check(`${label}: GLOW page shows the Blend Composition section in order, inside the screen`, g?.rows.join(" | ") === "GHK-Cu=50mg | BPC-157=10mg | TB-4=10mg | Total per vial=70mg" && g.left >= 0 && g.right <= viewport.width && (await noHScroll(page)), JSON.stringify(g));
+  check(`${label}: GLOW page shows the Blend Composition section in order, inside the screen`, g?.rows.join(" | ") === "GHK-Cu=50mg | BPC-157=10mg | TB-4 (Full Length)=10mg | Total per vial=70mg" && g.left >= 0 && g.right <= viewport.width && (await noHScroll(page)), JSON.stringify(g));
   // The hero vial: the page still renders GLOW's own stored image (server HTML). Locally the browser then drops it,
   // because the local network guard blocks the Vercel Blob host it lives on; in production it loads as before.
   const heroUrl = (await q("SELECT image_url FROM products WHERE slug = 'glow-blend'"))[0].image_url;
@@ -193,7 +193,7 @@ for (const [label, viewport] of [["desktop", DESKTOP], ["phone", PHONE]]) {
   await page.screenshot({ path: path.join(shots, `glow-composition-${label}.png`) });
   await page.goto(`${BASE}/shop/wolverine-blend`, { waitUntil: "networkidle0" });
   const w = await page.evaluate(() => { const s = document.querySelector("[data-blend-composition]"); return { rows: s ? [...s.querySelectorAll("dt")].map((d) => `${d.textContent}=${d.nextElementSibling.textContent}`) : null, strengthChip: /10mg \/ 10mg/.test(document.body.innerText), right: s?.getBoundingClientRect().right ?? 0 }; });
-  check(`${label}: WOLVERINE page shows BPC-157 10mg, TB-4 10mg, total 20mg; strength "10mg / 10mg" unchanged`, w.rows?.join(" | ") === "BPC-157=10mg | TB-4=10mg | Total per vial=20mg" && w.strengthChip && w.right <= viewport.width && (await noHScroll(page)), JSON.stringify(w));
+  check(`${label}: WOLVERINE page shows BPC-157 10mg, TB-4 (Full Length) 10mg, total 20mg; strength "10mg / 10mg" unchanged`, w.rows?.join(" | ") === "BPC-157=10mg | TB-4 (Full Length)=10mg | Total per vial=20mg" && w.strengthChip && w.right <= viewport.width && (await noHScroll(page)), JSON.stringify(w));
   await page.evaluate(() => document.querySelector("[data-blend-composition]")?.scrollIntoView({ block: "center" }));
   await page.screenshot({ path: path.join(shots, `wolverine-${label}.png`), fullPage: false });
   await ctx.close();
@@ -206,9 +206,9 @@ for (const [label, viewport] of [["desktop", DESKTOP], ["phone", PHONE]]) {
   await page.waitForSelector("[data-blends-table]", { timeout: 15000 });
   const t = await page.evaluate(() => ({ rows: [...document.querySelectorAll("[data-blend]")].map((r) => ({ slug: r.dataset.blend, flagged: r.dataset.flagged, comp: r.querySelector("[data-composition]")?.textContent ?? null })),
     summary: document.querySelector("[data-blend-summary]")?.textContent }));
-  check("Blends tab: lists every blend strength with its composition", t.rows.find((r) => r.slug === "glow-blend")?.comp === "GHK-Cu 50mg · BPC-157 10mg · TB-4 10mg = 70mg", JSON.stringify(t.rows.find((r) => r.slug === "glow-blend")));
+  check("Blends tab: lists every blend strength with its composition", t.rows.find((r) => r.slug === "glow-blend")?.comp === "GHK-Cu 50mg · BPC-157 10mg · TB-4 (Full Length) 10mg = 70mg", JSON.stringify(t.rows.find((r) => r.slug === "glow-blend")));
   check("Blends tab: WOLVERINE shows its composition; only the hidden Semax/Selank says 'Needs composition'",
-    t.rows.find((r) => r.slug === "wolverine-blend")?.comp === "BPC-157 10mg · TB-4 10mg = 20mg" && t.rows.filter((r) => r.flagged === "1").every((r) => r.slug === "semax-selank-blend") && /1 needs/.test(t.summary ?? ""), t.summary);
+    t.rows.find((r) => r.slug === "wolverine-blend")?.comp === "BPC-157 10mg · TB-4 (Full Length) 10mg = 20mg" && t.rows.filter((r) => r.flagged === "1").every((r) => r.slug === "semax-selank-blend") && /1 needs/.test(t.summary ?? ""), t.summary);
   await page.click('[data-edit-blend="klow-blend"]');
   await page.waitForSelector("[data-blend-editor]");
   const ed = await page.evaluate(() => [...document.querySelectorAll("[data-ingredient-row]")].map((r) => `${r.querySelector("select").value}:${r.querySelector("[data-ingredient-amount]").value}`));

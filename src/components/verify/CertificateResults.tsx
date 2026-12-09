@@ -54,13 +54,31 @@ function Report({ report }: { report: PublicReport }) {
   );
 }
 
-function Lot({ lot, matched }: { lot: PublicLot; matched: boolean }) {
+// ADMINISTRATIVE PREVIEW ONLY (Phase 1): the lot's new contract data — cap/crimp, corrected notation, published
+// warnings — in a plainly marked provisional strip. Never rendered for the public; Phase 2 designs the real treatment.
+function ProvisionalLotData({ lot }: { lot: PublicLot }) {
+  const color = (c: PublicLot["cap"]) =>
+    c ? <span className="inline-flex items-center gap-1"><span aria-hidden="true" className="inline-block h-3 w-3 border border-hairline" style={{ background: c.swatch }} />{c.name}</span> : <span>not recorded</span>;
+  const corrected = lot.reports.filter((r) => r.corrected);
+  return (
+    <div className="mt-1 border border-dashed border-hairline px-2 py-1 text-[11px] text-muted" data-provisional-lot-data>
+      <span className="uppercase tracking-[0.1em]">Provisional (Phase 2 design pending):</span> Cap {color(lot.cap)} · Crimp {color(lot.crimp)}
+      {corrected.length > 0 && <> · Corrected Laboratory Report: {corrected.map((r) => r.labReportId ?? r.id).join(", ")}</>}
+      {(lot.warnings ?? []).map((w, i) => (
+        <span key={i} className="block text-[#8a3b33]">{w.kind === "laboratory_failure" ? "Laboratory-reported failed result" : "Outside VeriCert acceptance criteria"} — {w.test}</span>
+      ))}
+    </div>
+  );
+}
+
+function Lot({ lot, matched, preview = false }: { lot: PublicLot; matched: boolean; preview?: boolean }) {
   return (
     <div className={matched ? "border-l-2 border-gold pl-3" : ""}>
       <p className="text-sm text-navy">
         Lot <span className="font-semibold tabular-nums [overflow-wrap:anywhere]">{lot.lotNumber}</span>
         {matched && <span className="ml-2 text-[10px] uppercase tracking-[0.12em] text-gold-ink">Matches your search</span>}
       </p>
+      {preview && <ProvisionalLotData lot={lot} />}
       <ul className="mt-1">{lot.reports.map((r) => <Report key={r.id} report={r} />)}</ul>
     </div>
   );
@@ -86,7 +104,7 @@ export function CertificateResults({ groups }: { groups: CertificateGroup[] }) {
               <div className="mt-4">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-ink">Current lot</p>
                 <div className="mt-2">
-                  <Lot lot={g.current} matched={isMatched(g.current)} />
+                  <Lot lot={g.current} matched={isMatched(g.current)} preview={g.preview} />
                 </div>
               </div>
             )}
@@ -94,7 +112,7 @@ export function CertificateResults({ groups }: { groups: CertificateGroup[] }) {
               <div className="mt-6">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">Historical lots</p>
                 <div className="mt-2 space-y-5">
-                  {g.historical.map((lot) => <Lot key={lot.lotNumber} lot={lot} matched={isMatched(lot)} />)}
+                  {g.historical.map((lot) => <Lot key={lot.lotNumber} lot={lot} matched={isMatched(lot)} preview={g.preview} />)}
                 </div>
               </div>
             )}

@@ -88,12 +88,12 @@ const list = await api("/api/executive/blends", { cookie: OFFICE });
 const row = (slug) => list.data?.blends.find((b) => b.productSlug === slug && b.strengthActive);
 const names = (r) => r?.composition?.ingredients.map((i) => `${i.name} ${i.amountMg}`).join(", ");
 check("blends API: /office has the same access as /command (200)", list.status === 200 && (await api("/api/executive/blends", { cookie: COMMAND })).status === 200);
-check("blends list: GLOW = GHK-Cu 50, BPC-157 10, TB-4 10 (70 mg)", names(row("glow-blend")) === "GHK-Cu 50, BPC-157 10, TB-4 10" && row("glow-blend").composition.declaredTotalMg === 70, names(row("glow-blend")));
-check("blends list: KLOW = GHK-Cu 50, BPC-157 10, TB-4 10, KPV 10 (80 mg)", names(row("klow-blend")) === "GHK-Cu 50, BPC-157 10, TB-4 10, KPV 10" && row("klow-blend").composition.declaredTotalMg === 80);
+check("blends list: GLOW = GHK-Cu 50, BPC-157 10, TB-4 (Full Length) 10 (70 mg)", names(row("glow-blend")) === "GHK-Cu 50, BPC-157 10, TB-4 (Full Length) 10" && row("glow-blend").composition.declaredTotalMg === 70, names(row("glow-blend")));
+check("blends list: KLOW = GHK-Cu 50, BPC-157 10, TB-4 (Full Length) 10, KPV 10 (80 mg)", names(row("klow-blend")) === "GHK-Cu 50, BPC-157 10, TB-4 (Full Length) 10, KPV 10" && row("klow-blend").composition.declaredTotalMg === 80);
 check("blends list: CJC/Ipamorelin = the hidden CJC-1295 No DAC product 5 + Ipamorelin 5 (10 mg), hidden component marked",
   row("cjc-1295-ipamorelin-blend")?.composition.ingredients.map((i) => `${i.componentSlug}:${i.amountMg}:${i.componentActive}`).join() === "cjc-1295-no-dac:5:false,ipamorelin:5:true");
 check("blends list: GLOW/KLOW reference tb-4 by permanent id, not tb-500", ["glow-blend", "klow-blend"].every((b) => row(b).composition.ingredients.some((i) => i.componentSlug === "tb-4") && !row(b).composition.ingredients.some((i) => i.componentSlug === "tb-500")));
-check("blends list: WOLVERINE = BPC-157 10, TB-4 10 (20 mg), by permanent ids bpc-157 / tb-4", names(row("wolverine-blend")) === "BPC-157 10, TB-4 10" && row("wolverine-blend").composition.declaredTotalMg === 20 && row("wolverine-blend").composition.ingredients.map((i) => i.componentSlug).join() === "bpc-157,tb-4" && !row("wolverine-blend").flagged, names(row("wolverine-blend")));
+check("blends list: WOLVERINE = BPC-157 10, TB-4 (Full Length) 10 (20 mg), by permanent ids bpc-157 / tb-4", names(row("wolverine-blend")) === "BPC-157 10, TB-4 (Full Length) 10" && row("wolverine-blend").composition.declaredTotalMg === 20 && row("wolverine-blend").composition.ingredients.map((i) => i.componentSlug).join() === "bpc-157,tb-4" && !row("wolverine-blend").flagged, names(row("wolverine-blend")));
 check("blends list: only the hidden Semax/Selank is flagged", list.data.blends.filter((b) => b.flagged && b.strengthActive).map((b) => b.productSlug).join() === "semax-selank-blend");
 check("blends list: the earlier free-text entry is shown for reference only (GLOW's lists TB-500)", /TB-500/.test(JSON.stringify(row("glow-blend").legacyComposition)));
 const choices = list.data?.choices ?? [];
@@ -146,28 +146,32 @@ const rowsOf = (sec) => [...(sec ?? "").matchAll(/<dt[^>]*>([^<]*)<\/dt><dd[^>]*
 const glowHtml = await page("/shop/glow-blend", BUYER);
 const glowSec = section(glowHtml);
 check("GLOW page: a Blend Composition section", Boolean(glowSec) && /Blend Composition/.test(glowSec));
-check("GLOW page: GHK-Cu 50mg, BPC-157 10mg, TB-4 10mg, total 70mg, in that order", rowsOf(glowSec).join(" | ") === "GHK-Cu=50mg | BPC-157=10mg | TB-4=10mg | Total per vial=70mg", rowsOf(glowSec).join(" | "));
+check("GLOW page: GHK-Cu 50mg, BPC-157 10mg, TB-4 (Full Length) 10mg, total 70mg, in that order", rowsOf(glowSec).join(" | ") === "GHK-Cu=50mg | BPC-157=10mg | TB-4 (Full Length)=10mg | Total per vial=70mg", rowsOf(glowSec).join(" | "));
 check("GLOW page: no miniature ingredient vial cards (old 'In each … vial' grid)", !/In each [^<]* vial/.test(glowHtml) && !/View compound →/.test(glowHtml));
 check("GLOW page: the section is text-only (no image inside it)", !/<img/.test(glowSec ?? "<img"));
 const klowSec = section(await page("/shop/klow-blend", BUYER));
-check("KLOW page: GHK-Cu 50mg, BPC-157 10mg, TB-4 10mg, KPV 10mg, total 80mg", rowsOf(klowSec).join(" | ") === "GHK-Cu=50mg | BPC-157=10mg | TB-4=10mg | KPV=10mg | Total per vial=80mg", rowsOf(klowSec).join(" | "));
+check("KLOW page: GHK-Cu 50mg, BPC-157 10mg, TB-4 (Full Length) 10mg, KPV 10mg, total 80mg", rowsOf(klowSec).join(" | ") === "GHK-Cu=50mg | BPC-157=10mg | TB-4 (Full Length)=10mg | KPV=10mg | Total per vial=80mg", rowsOf(klowSec).join(" | "));
 const cjcHtml = await page("/shop/cjc-1295-ipamorelin-blend", BUYER);
 const cjcRow = (await q("SELECT name, active FROM products WHERE slug = 'cjc-1295-no-dac'"))[0];
 check(`CJC page: "CJC-1295 (No DAC)" 5mg, Ipamorelin 5mg, total 10mg — the renamed hidden compound as text, never linked`,
   cjcRow.name === "CJC-1295 (No DAC)" && cjcRow.active === false
   && rowsOf(section(cjcHtml)).join(" | ") === "CJC-1295 (No DAC)=5mg | Ipamorelin=5mg | Total per vial=10mg" && !/href="\/shop\/cjc-1295-no-dac/.test(cjcHtml), rowsOf(section(cjcHtml)).join(" | "));
 const wolfHtml = await page("/shop/wolverine-blend", BUYER);
-check("WOLVERINE page: BPC-157 10mg, TB-4 10mg, total 20mg (text only)", rowsOf(section(wolfHtml)).join(" | ") === "BPC-157=10mg | TB-4=10mg | Total per vial=20mg" && !/<img/.test(section(wolfHtml) ?? "<img"), rowsOf(section(wolfHtml)).join(" | "));
+check("WOLVERINE page: BPC-157 10mg, TB-4 (Full Length) 10mg, total 20mg (text only)", rowsOf(section(wolfHtml)).join(" | ") === "BPC-157=10mg | TB-4 (Full Length)=10mg | Total per vial=20mg" && !/<img/.test(section(wolfHtml) ?? "<img"), rowsOf(section(wolfHtml)).join(" | "));
 check("WOLVERINE: strength label, SKU and price unchanged", JSON.stringify((await q("SELECT sku, label, price_usd::float AS p, active FROM product_strengths WHERE product_slug = 'wolverine-blend'"))[0]) === JSON.stringify({ sku: "WOLVERINE-BLEND-10MG/10MG", label: "10mg / 10mg", p: 89.99, active: true }));
 check("non-blend page (KPV): no composition section", !/data-blend-composition/.test(await page("/shop/kpv", BUYER)));
 // A rename keeps the slug, every reference, and shows at once.
-const ren = await api("/api/executive/products/tb-4", { method: "PATCH", cookie: COMMAND, body: { name: "TB-4 (Full Length)" } });
-const tb4 = (await q("SELECT slug, name, alternate_names FROM products WHERE name = 'TB-4 (Full Length)'"))[0];
+// TB-4 is already "TB-4 (Full Length)" in the current catalog, so rename it to a TEMPORARY name and restore the name found.
+const TMP = "TB-4 (Rename Test)";
+const tb4Name = (await q("SELECT name FROM products WHERE slug = 'tb-4'"))[0].name;
+const ren = await api("/api/executive/products/tb-4", { method: "PATCH", cookie: COMMAND, body: { name: TMP } });
+const tb4 = (await q("SELECT slug, name, alternate_names FROM products WHERE name = $1", [TMP]))[0];
 const glowAfterRename = rowsOf(section(await page("/shop/glow-blend", BUYER))).join(" | ");
-check("rename TB-4 → 'TB-4 (Full Length)': slug stays tb-4, alternate name kept", ren.status === 200 && tb4?.slug === "tb-4" && tb4.alternate_names === '["TB-4"]', `${ren.status} ${JSON.stringify(tb4)}`);
-check("after the rename the GLOW page shows 'TB-4 (Full Length)' from the same permanent reference", glowAfterRename === "GHK-Cu=50mg | BPC-157=10mg | TB-4 (Full Length)=10mg | Total per vial=70mg", glowAfterRename);
-check("after the rename /shop/tb-4 still loads and the public list finds it by its alternate name's slug", (await api("/shop/tb-4", { cookie: BUYER })).status === 200 && (await api("/api/public-catalog")).data.compounds.some((c) => c.slug === "tb-4" && c.name === "TB-4 (Full Length)" && c.alternateNames?.includes("TB-4")));
-await api("/api/executive/products/tb-4", { method: "PATCH", cookie: COMMAND, body: { name: "TB-4" } });
+check(`rename TB-4 → '${TMP}': slug stays tb-4, alternate name kept`, ren.status === 200 && tb4?.slug === "tb-4" && tb4.alternate_names === '["TB-4"]', `${ren.status} ${JSON.stringify(tb4)}`);
+check(`after the rename the GLOW page shows '${TMP}' from the same permanent reference`, glowAfterRename === `GHK-Cu=50mg | BPC-157=10mg | ${TMP}=10mg | Total per vial=70mg`, glowAfterRename);
+check("after the rename /shop/tb-4 still loads and the public list finds it by its alternate name's slug", (await api("/shop/tb-4", { cookie: BUYER })).status === 200 && (await api("/api/public-catalog")).data.compounds.some((c) => c.slug === "tb-4" && c.name === TMP && c.alternateNames?.includes("TB-4")));
+await api("/api/executive/products/tb-4", { method: "PATCH", cookie: COMMAND, body: { name: tb4Name } });
+check(`TB-4's name restored to '${tb4Name}'`, (await q("SELECT name FROM products WHERE slug = 'tb-4'"))[0].name === tb4Name);
 
 // ---------- D. wording ----------
 const text = (html) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ");

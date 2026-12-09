@@ -1,16 +1,20 @@
 import { createHash, randomUUID } from "crypto";
 import { query, transaction } from "@/lib/db";
+import { ENTRY_KINDS } from "./types";
 import type {
   AcceptanceCriteria,
   AcknowledgedWarning,
   ApprovalStatus,
   CoaLot,
   CoaRevision,
+  EntryKind,
+  IdentityResolution,
   InventoryAlert,
   CoaRecord,
   ExtractionReport,
   InventoryStatus,
   Laboratory,
+  LotColor,
   ReviewStatus,
   TestResult,
   VerificationStatus,
@@ -72,6 +76,15 @@ type RecordRow = {
   deleted_at: string | null;
   deleted_by: string | null;
   manual_fields: string[] | string | null;
+  // Phase 1 (scripts/coa-phase1.mjs)
+  link_confirmed_file_sha?: string | null;
+  link_confirmed_laboratory_id?: string | null;
+  verification_disabled_at?: string | null;
+  verification_disabled_by?: string | null;
+  verification_disabled_reason?: string | null;
+  entry_kind?: string | null;
+  identity_resolutions?: IdentityResolution[] | string | null;
+  file_sha?: string | null; // joined from coa_files
 };
 
 const json = <T>(v: T | string | null, fallback: T): T => (v === null ? fallback : typeof v === "string" ? (JSON.parse(v) as T) : v);
@@ -130,8 +143,19 @@ function toRecord(r: RecordRow): CoaRecord {
     deletedAt: r.deleted_at ?? null,
     deletedBy: r.deleted_by ?? null,
     manualFields: r.manual_fields ? parseArray(r.manual_fields) : [],
+    linkConfirmedFileSha: r.link_confirmed_file_sha ?? null,
+    linkConfirmedLaboratoryId: r.link_confirmed_laboratory_id ?? null,
+    fileSha: r.file_sha ?? null,
+    verificationDisabledAt: r.verification_disabled_at ?? null,
+    verificationDisabledBy: r.verification_disabled_by ?? null,
+    verificationDisabledReason: r.verification_disabled_reason ?? null,
+    entryKind: (ENTRY_KINDS as readonly string[]).includes(r.entry_kind ?? "") ? (r.entry_kind as EntryKind) : null,
+    identityResolutions: json<IdentityResolution[]>(r.identity_resolutions ?? null, []),
   };
 }
+
+// Every record read carries its current PDF's SHA-256 (for binding the laboratory-link confirmation to the document).
+const RECORD_SELECT = "SELECT r.*, f.sha256 AS file_sha FROM coa_records r LEFT JOIN coa_files f ON f.id = r.file_id";
 
 // Column for each editable record field.
 const COLUMNS: Record<string, string> = {
@@ -179,36 +203,66 @@ const COLUMNS: Record<string, string> = {
   deletedAt: "deleted_at",
   deletedBy: "deleted_by",
   manualFields: "manual_fields",
+  linkConfirmedFileSha: "link_confirmed_file_sha",
+  linkConfirmedLaboratoryId: "link_confirmed_laboratory_id",
+  verificationDisabledAt: "verification_disabled_at",
+  verificationDisabledBy: "verification_disabled_by",
+  verificationDisabledReason: "verification_disabled_reason",
+  entryKind: "entry_kind",
+  identityResolutions: "identity_resolutions",
 };
-const JSON_FIELDS = new Set(["testResults", "extraction", "warningsAcknowledged"]);
+const JSON_FIELDS = new Set(["testResults", "extraction", "warningsAcknowledged", "identityResolutions"]);
 
 export type RecordPatch = Partial<Omit<CoaRecord, "id" | "fileId" | "isTest" | "createdAt" | "createdBy" | "updatedAt" | "updatedBy">>;
 
 // --- Records -------------------------------------------------------------------------------------------------------
 
 export async function listRecords(): Promise<CoaRecord[]> {
-  const rows = await query<RecordRow>("SELECT * FROM coa_records ORDER BY updated_at DESC, id");
+  const rows = await query<RecordRow>(`${RECORD_SELECT} ORDER BY r.updated_at DESC, r.id`);
   return rows.map(toRecord);
 }
 
 export async function getRecord(id: string): Promise<CoaRecord | null> {
-  const rows = await query<RecordRow>("SELECT * FROM coa_records WHERE id = $1", [id]);
+  const rows = await query<RecordRow>(`${RECORD_SELECT} WHERE r.id = $1`, [id]);
   return rows[0] ? toRecord(rows[0]) : null;
 }
 
 // Records the public may see: approved AND deliberately published (public_visibility + published_at, set together by
 // the PUBLISH action) AND not deleted, never test data. The test-data exception exists only for a local `next dev`
 // session with COA_INCLUDE_TEST_RECORDS=1 (lib/coa/public.ts decides); it can't apply in a production build.
+//
+// This predicate is ALSO the definition the protected inventory release rule (vc_lot_update, scripts/lot-release-
+// certificate.mjs) and the lot alerts (lib/lot-certificate-alerts.ts) use, written there in SQL. Its meaning must not
+// change without separate authorization; scripts/stage3-tests/t-coa-phase1-api.mjs checks the three agree.
 export const PUBLISHED_WHERE =
   "approval_status = 'approved' AND public_visibility = 'public' AND published_at IS NOT NULL AND deleted_at IS NULL";
 export async function listPublishedRecords(includeTest: boolean): Promise<CoaRecord[]> {
+  const where = PUBLISHED_WHERE.replace(/\b(approval_status|public_visibility|published_at|deleted_at)\b/g, "r.$1");
   const rows = await query<RecordRow>(
-    `SELECT * FROM coa_records
-      WHERE ${PUBLISHED_WHERE}
-        ${includeTest ? "" : "AND is_test = FALSE"}
-      ORDER BY issued_on DESC NULLS LAST, lot_number`
+    `${RECORD_SELECT}
+      WHERE ${where}
+        ${includeTest ? "" : "AND r.is_test = FALSE"}
+      ORDER BY r.issued_on DESC NULLS LAST, r.lot_number`
   );
   return rows.map(toRecord);
+}
+
+// Records whose PUBLISHED version came from a corrected laboratory report (Replace Existing COA): the customer-facing
+// "Corrected Laboratory Report" notation. The obsolete version stays only in coa_revisions.previous (private).
+export async function correctedRecordIds(): Promise<Set<string>> {
+  const rows = await query<{ record_id: string }>("SELECT DISTINCT record_id FROM coa_revisions WHERE kind = 'correction' AND status = 'published'");
+  return new Set(rows.map((r) => r.record_id));
+}
+
+// Disables the independent laboratory link on records whose laboratory domain was withdrawn for security. The PDF,
+// the URL itself, the confirmation and the publication state are kept; only the public link becomes "unavailable".
+export async function disableVerificationLinks(ids: string[], reason: string, actor: string): Promise<void> {
+  if (!ids.length) return;
+  const now = new Date().toISOString();
+  await query(
+    "UPDATE coa_records SET verification_disabled_at = $2, verification_disabled_by = $3, verification_disabled_reason = $4, updated_at = $2, updated_by = $3 WHERE id = ANY($1) AND verification_disabled_at IS NULL",
+    [ids, now, actor, reason]
+  );
 }
 
 export async function createRecord(
@@ -278,6 +332,17 @@ type LotRow = {
   chronology_source: "upload" | "backfill";
   needs_review: boolean;
   review_note: string | null;
+  strength_id?: string | null;
+  effective_ordering_at?: string | null;
+  effective_reason?: string | null;
+  effective_set_by?: string | null;
+  effective_set_at?: string | null;
+  cap_color?: string | null;
+  cap_swatch?: string | null;
+  crimp_color?: string | null;
+  crimp_swatch?: string | null;
+  metadata_updated_at?: string | null;
+  metadata_updated_by?: string | null;
 };
 const toLot = (r: LotRow): CoaLot => ({
   id: r.id,
@@ -287,8 +352,19 @@ const toLot = (r: LotRow): CoaLot => ({
   sizeLabel: r.size_label,
   firstUploadedAt: r.first_uploaded_at,
   chronologySource: r.chronology_source,
-  needsReview: Boolean(r.needs_review),
+  needsReview: r.needs_review === true || (r.needs_review as unknown) === "t",
   reviewNote: r.review_note,
+  strengthId: r.strength_id ?? null,
+  effectiveOrderingAt: r.effective_ordering_at ?? null,
+  effectiveReason: r.effective_reason ?? null,
+  effectiveSetBy: r.effective_set_by ?? null,
+  effectiveSetAt: r.effective_set_at ?? null,
+  capColor: r.cap_color ?? null,
+  capSwatch: r.cap_swatch ?? null,
+  crimpColor: r.crimp_color ?? null,
+  crimpSwatch: r.crimp_swatch ?? null,
+  metadataUpdatedAt: r.metadata_updated_at ?? null,
+  metadataUpdatedBy: r.metadata_updated_by ?? null,
 });
 
 // The key a lot is held under: case-insensitive and trimmed, otherwise exact (no punctuation folding, so two distinct
@@ -297,19 +373,56 @@ export const lotKeyOf = (lot: string) => lot.trim().toUpperCase();
 
 // Records the first time a lot number is seen. Never updates an existing lot: its chronology is immutable, so
 // retesting, editing, unpublishing or republishing never makes a lot newer.
-export async function ensureLot(lotNumber: string, productSlug: string | null, sizeLabel: string | null, at: string): Promise<void> {
+// A lot entered through Add Historical Lot carries its approved effective ordering date from the start; that date is
+// only ever written with the insert (or later by setLotEffectiveDate, an explicit audited correction).
+export async function ensureLot(
+  lotNumber: string,
+  productSlug: string | null,
+  sizeLabel: string | null,
+  at: string,
+  opts: { strengthId?: string | null; effective?: { at: string; reason: string; by: string } | null } = {}
+): Promise<void> {
   await query(
-    `INSERT INTO coa_lots (id, lot_key, lot_number, product_slug, size_label, first_uploaded_at, chronology_source, needs_review, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, 'upload', FALSE, $6) ON CONFLICT (lot_key) DO NOTHING`,
-    [randomUUID(), lotKeyOf(lotNumber), lotNumber.trim(), productSlug, sizeLabel, at]
+    `INSERT INTO coa_lots (id, lot_key, lot_number, product_slug, size_label, first_uploaded_at, chronology_source, needs_review, created_at,
+                           strength_id, effective_ordering_at, effective_reason, effective_set_by, effective_set_at)
+     VALUES ($1, $2, $3, $4, $5, $6, 'upload', FALSE, $6, $7, $8, $9, $10, $11) ON CONFLICT (lot_key) DO NOTHING`,
+    [randomUUID(), lotKeyOf(lotNumber), lotNumber.trim(), productSlug, sizeLabel, at, opts.strengthId ?? null,
+      opts.effective?.at ?? null, opts.effective?.reason ?? null, opts.effective?.by ?? null, opts.effective ? new Date().toISOString() : null]
   );
+  // The lot's permanent strength, once known (never overwritten: one lot number belongs to one strength).
+  if (opts.strengthId) await query("UPDATE coa_lots SET strength_id = $2 WHERE lot_key = $1 AND strength_id IS NULL", [lotKeyOf(lotNumber), opts.strengthId]);
 }
 
 export async function listLots(): Promise<CoaLot[]> {
   return (await query<LotRow>("SELECT * FROM coa_lots ORDER BY first_uploaded_at, lot_key")).map(toLot);
 }
 
+export async function getLot(lotNumber: string): Promise<CoaLot | null> {
+  const rows = await query<LotRow>("SELECT * FROM coa_lots WHERE lot_key = $1", [lotKeyOf(lotNumber)]);
+  return rows[0] ? toLot(rows[0]) : null;
+}
+
+// Cap / crimp colors of one lot. null clears a color (not recorded).
+export async function setLotColors(lotNumber: string, cap: LotColor | null, crimp: LotColor | null, actor: string): Promise<void> {
+  await query(
+    `UPDATE coa_lots SET cap_color = $2, cap_swatch = $3, crimp_color = $4, crimp_swatch = $5, metadata_updated_at = $6, metadata_updated_by = $7
+      WHERE lot_key = $1`,
+    [lotKeyOf(lotNumber), cap?.name ?? null, cap?.swatch ?? null, crimp?.name ?? null, crimp?.swatch ?? null, new Date().toISOString(), actor]
+  );
+}
+
+// The effective ordering date of a historical lot (an explicit, audited correction). first_uploaded_at is untouched.
+export async function setLotEffectiveDate(lotNumber: string, at: string, reason: string, actor: string): Promise<void> {
+  await query(
+    "UPDATE coa_lots SET effective_ordering_at = $2, effective_reason = $3, effective_set_by = $4, effective_set_at = $5 WHERE lot_key = $1",
+    [lotKeyOf(lotNumber), at, reason, actor, new Date().toISOString()]
+  );
+}
+
 // --- Revisions -------------------------------------------------------------------------------------------------------
+
+// Each revision carries the SHA-256 of its own PDF (a correction's new file), for its separate link confirmation.
+const REVISION_SELECT = "SELECT v.*, f.sha256 AS file_sha FROM coa_revisions v LEFT JOIN coa_files f ON f.id = v.file_id";
 
 type RevisionRow = {
   id: string;
@@ -323,6 +436,9 @@ type RevisionRow = {
   created_by: string;
   decided_at: string | null;
   decided_by: string | null;
+  file_sha?: string | null;
+  approved_at?: string | null; // Phase 1 (scripts/coa-phase1.mjs): a corrected report's own approval
+  approved_by?: string | null;
 };
 const toRevision = (r: RevisionRow): CoaRevision => ({
   id: r.id,
@@ -336,23 +452,27 @@ const toRevision = (r: RevisionRow): CoaRevision => ({
   createdBy: r.created_by,
   decidedAt: r.decided_at,
   decidedBy: r.decided_by,
+  fileSha: r.file_sha ?? null,
+  approvedAt: r.approved_at ?? null,
+  approvedBy: r.approved_by ?? null,
 });
 
 export async function pendingRevision(recordId: string): Promise<CoaRevision | null> {
-  const rows = await query<RevisionRow>("SELECT * FROM coa_revisions WHERE record_id = $1 AND status = 'pending'", [recordId]);
+  const rows = await query<RevisionRow>(`${REVISION_SELECT} WHERE v.record_id = $1 AND v.status = 'pending'`, [recordId]);
   return rows[0] ? toRevision(rows[0]) : null;
 }
 
 export async function listRevisions(recordId: string): Promise<CoaRevision[]> {
-  return (await query<RevisionRow>("SELECT * FROM coa_revisions WHERE record_id = $1 ORDER BY created_at DESC", [recordId])).map(toRevision);
+  return (await query<RevisionRow>(`${REVISION_SELECT} WHERE v.record_id = $1 ORDER BY v.created_at DESC`, [recordId])).map(toRevision);
 }
 
 export async function listPendingRevisions(): Promise<CoaRevision[]> {
-  return (await query<RevisionRow>("SELECT * FROM coa_revisions WHERE status = 'pending'")).map(toRevision);
+  return (await query<RevisionRow>(`${REVISION_SELECT} WHERE v.status = 'pending'`)).map(toRevision);
 }
 
 // One pending revision per report (a unique index enforces it): a further edit merges into it, and a new corrected PDF
-// replaces its file.
+// replaces its file. ANY change to a pending revision withdraws its approval (approved_at/_by back to NULL), in the same
+// statement: an approval is for the revision exactly as it stood when approved.
 export async function savePendingRevision(
   recordId: string,
   kind: CoaRevision["kind"],
@@ -363,7 +483,7 @@ export async function savePendingRevision(
   const existing = await pendingRevision(recordId);
   if (existing) {
     const nextKind = kind === "correction" || existing.kind === "correction" ? "correction" : "edit";
-    await query("UPDATE coa_revisions SET patch = $2::jsonb, kind = $3, file_id = coalesce($4, file_id) WHERE id = $1", [
+    await query("UPDATE coa_revisions SET patch = $2::jsonb, kind = $3, file_id = coalesce($4, file_id), approved_at = NULL, approved_by = NULL WHERE id = $1", [
       existing.id,
       JSON.stringify({ ...existing.patch, ...patch }),
       nextKind,
@@ -378,6 +498,17 @@ export async function savePendingRevision(
   return (await pendingRevision(recordId))!;
 }
 
+// APPROVE REVISION: records the explicit approval of a pending revision (a corrected report or an ordinary edit) — only
+// while it is still pending AND still exactly the content (values and PDF) the caller validated, so an approval can
+// never attach to a revision that changed in between.
+export async function approveRevision(id: string, actor: string, expectedPatch: Record<string, unknown>, expectedFileId: string | null): Promise<boolean> {
+  const rows = await query<{ id: string }>(
+    "UPDATE coa_revisions SET approved_at = $2, approved_by = $3 WHERE id = $1 AND status = 'pending' AND patch = $4::jsonb AND file_id IS NOT DISTINCT FROM $5 RETURNING id",
+    [id, new Date().toISOString(), actor, JSON.stringify(expectedPatch), expectedFileId]
+  );
+  return rows.length === 1;
+}
+
 export async function discardRevision(id: string, actor: string): Promise<void> {
   await query("UPDATE coa_revisions SET status = 'discarded', decided_at = $2, decided_by = $3 WHERE id = $1 AND status = 'pending'", [
     id,
@@ -390,7 +521,12 @@ export async function discardRevision(id: string, actor: string): Promise<void> 
 // new PDF — which becomes the only file the public route can serve for this report, so the superseded PDF is no longer
 // reachable by any public URL — and the revision is marked published with a snapshot of what it replaced. If any
 // statement fails, nothing changes and the previous version stays public.
-export async function applyRevision(revision: CoaRevision, recordPatch: RecordPatch, previous: Record<string, unknown>, actor: string): Promise<void> {
+// A revision — a correction or an ordinary edit — is applied only if, at that moment, it is still pending, explicitly
+// approved, and still exactly the content being applied (values and PDF): both statements carry that condition,
+// evaluated inside the transaction, so an approval withdrawn by a concurrent change, or content that changed after it
+// was read, means neither statement changes anything. The report then records the revision's approver as its approval.
+// Returns whether the revision was published.
+export async function applyRevision(revision: CoaRevision, recordPatch: RecordPatch, previous: Record<string, unknown>, actor: string): Promise<boolean> {
   const now = new Date().toISOString();
   const sets: string[] = [];
   const params: unknown[] = [revision.recordId];
@@ -406,13 +542,19 @@ export async function applyRevision(revision: CoaRevision, recordPatch: RecordPa
   }
   params.push(now, actor);
   sets.push(`updated_at = $${params.length - 1}`, `updated_by = $${params.length}`, `published_at = $${params.length - 1}`, `published_by = $${params.length}`);
+  sets.push("approved_at = v.approved_at", "approved_by = v.approved_by");
+  params.push(revision.id, JSON.stringify(revision.patch), revision.fileId);
+  const n = params.length;
+  const ready = `v.id = $${n - 2} AND v.status = 'pending' AND v.approved_at IS NOT NULL AND v.patch = $${n - 1}::jsonb AND v.file_id IS NOT DISTINCT FROM $${n}`;
   await transaction([
-    { text: `UPDATE coa_records SET ${sets.join(", ")} WHERE id = $1`, params },
+    { text: `UPDATE coa_records SET ${sets.join(", ")} FROM coa_revisions v WHERE coa_records.id = $1 AND ${ready}`, params },
     {
-      text: "UPDATE coa_revisions SET status = 'published', previous = $2::jsonb, decided_at = $3, decided_by = $4 WHERE id = $1 AND status = 'pending'",
-      params: [revision.id, JSON.stringify(previous), now, actor],
+      text: "UPDATE coa_revisions v SET status = 'published', previous = $2::jsonb, decided_at = $3, decided_by = $4 WHERE v.id = $1 AND v.status = 'pending' AND v.approved_at IS NOT NULL AND v.patch = $5::jsonb AND v.file_id IS NOT DISTINCT FROM $6",
+      params: [revision.id, JSON.stringify(previous), now, actor, JSON.stringify(revision.patch), revision.fileId],
     },
   ]);
+  const after = await query<{ status: string }>("SELECT status FROM coa_revisions WHERE id = $1", [revision.id]);
+  return after[0]?.status === "published";
 }
 
 // --- Inventory-review alerts ---------------------------------------------------------------------------------------
@@ -609,10 +751,16 @@ export async function audit(recordId: string | null, action: string, actor: stri
   );
 }
 
-export async function listAudit(recordId: string): Promise<AuditEntry[]> {
+// A record's own history plus the history of its lot (lot-level events — colors, effective date — carry details.lotKey,
+// so every report of the lot shows them) and laboratory-security events that touched it (details.recordIds).
+export async function listAudit(recordId: string, lotKey: string | null = null): Promise<AuditEntry[]> {
   const rows = await query<{ id: string; record_id: string | null; action: string; actor: string; at: string; details: unknown }>(
-    "SELECT * FROM coa_audit WHERE record_id = $1 ORDER BY at DESC, id",
-    [recordId]
+    `SELECT * FROM coa_audit
+      WHERE record_id = $1
+         OR ($2::text IS NOT NULL AND details->>'lotKey' = $2::text AND record_id IS DISTINCT FROM $1)
+         OR (record_id IS NULL AND details->'recordIds' ? $1)
+      ORDER BY at DESC, id`,
+    [recordId, lotKey]
   );
   return rows.map((r) => ({ id: r.id, recordId: r.record_id, action: r.action, actor: r.actor, at: r.at, details: typeof r.details === "string" ? JSON.parse(r.details) : r.details }));
 }

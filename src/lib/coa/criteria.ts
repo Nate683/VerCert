@@ -39,7 +39,8 @@ export type CriterionCheck = {
 };
 
 // How the certificate measures up. Every check has a status; nothing missing ever reads as passed.
-export function evaluateCriteria(record: CoaRecord, criteria: AcceptanceCriteria | null): CriterionCheck[] {
+// `sizeLabel` is the strength's CURRENT label (resolved through its permanent id); the record's stored label is the fallback.
+export function evaluateCriteria(record: CoaRecord, criteria: AcceptanceCriteria | null, sizeLabel: string | null = record.sizeLabel): CriterionCheck[] {
   const checks: CriterionCheck[] = [];
   if (!criteria || !criteria.applies) return checks;
 
@@ -59,13 +60,13 @@ export function evaluateCriteria(record: CoaRecord, criteria: AcceptanceCriteria
     const lo = criteria.quantityMinPercent !== null ? Number(criteria.quantityMinPercent) : null;
     const hi = criteria.quantityMaxPercent !== null ? Number(criteria.quantityMaxPercent) : null;
     const range = `${lo ?? "—"}–${hi ?? "—"}% of labeled strength`;
-    const labeled = labeledStrengthMg(record.sizeLabel);
+    const labeled = labeledStrengthMg(sizeLabel);
     if (record.quantityResult === null) {
       checks.push({ key: "quantity", label: "Active peptide quantity", status: "not_performed", detail: `No quantity result on the certificate (required ${range}).` });
     } else if (record.quantityMg === null) {
       checks.push({ key: "quantity", label: "Active peptide quantity", status: "requires_review", detail: `"${record.quantityResult}" isn't a single figure in mg; check it against ${range}.` });
     } else if (labeled === null) {
-      checks.push({ key: "quantity", label: "Active peptide quantity", status: "requires_review", detail: `Labeled strength can't be read from "${record.sizeLabel ?? "no size"}"; check ${record.quantityMg} mg by hand.` });
+      checks.push({ key: "quantity", label: "Active peptide quantity", status: "requires_review", detail: `Labeled strength can't be read from "${sizeLabel ?? "no size"}"; check ${record.quantityMg} mg by hand.` });
     } else {
       const pct = (record.quantityMg / labeled) * 100;
       const pass = (lo === null || pct >= lo) && (hi === null || pct <= hi);

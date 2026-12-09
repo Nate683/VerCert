@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { requireCommandSession } from "@/lib/executive/require-auth";
 import { withApiErrorHandling } from "@/lib/api-error";
 import { getCurrentCustomer } from "@/lib/users/current-user";
-import { audit, deleteCriteria, deleteLab, saveCriteria, saveLab } from "@/lib/coa/store";
+import { audit, deleteCriteria, deleteLab, listLabs, saveCriteria, saveLab } from "@/lib/coa/store";
+import { affectedByHostChange, withdrawLabDomain } from "@/lib/coa/admin";
 
 export const dynamic = "force-dynamic";
 
 // Laboratories and acceptance criteria for the certificate system. Executives only.
-//   POST { kind: "lab", id?, name, verificationHosts: string[], accreditationNote }
+//   POST { kind: "lab", id?, name, verificationHosts: string[], accreditationNote, securityReason? }
 //   POST { kind: "criteria", productSlug, applies, minPurityPercent, quantityMinPercent, quantityMaxPercent, requiredTests }
 //   DELETE ?lab=<id>   |   DELETE ?criteria=<slug>
 
@@ -29,9 +30,33 @@ export const POST = withApiErrorHandling(async (request: Request) => {
     const bad = hosts.find((h) => !HOST.test(h));
     if (bad) return NextResponse.json({ error: `"${bad}" isn't a valid host name (e.g. verify.examplelab.com).` }, { status: 400 });
     const note = body.accreditationNote ? String(body.accreditationNote).trim().slice(0, 500) || null : null;
+    const labId = typeof body.id === "string" ? body.id : undefined;
+    const nextHosts = [...new Set(hosts)];
+    // Owner decision 12: an ordinary settings change never silently invalidates a published laboratory link. If the new
+    // host list would, it is refused and the affected certificates are listed. Only a deliberate SECURITY withdrawal
+    // (securityReason) may proceed: those links are then disabled — reason, administrator and time recorded — and the
+    // public certificate shows its independent verification as unavailable, while the original PDF stays available.
+    let withdrawn: { ids: string[]; reason: string; details: Record<string, unknown> } | null = null;
+    if (labId) {
+      const before = (await listLabs()).find((l) => l.id === labId);
+      const affected = await affectedByHostChange(labId, nextHosts);
+      const securityReason = String(body.securityReason ?? "").replace(/\s+/g, " ").trim().slice(0, 500);
+      if (affected.published.length && securityReason.length < 3) {
+        return NextResponse.json({
+          error: `${affected.published.length} published certificate${affected.published.length === 1 ? "" : "s"} link${affected.published.length === 1 ? "s" : ""} to a host this change removes. Ordinary edits can't remove a host that published certificates use. If the domain has become unsafe, withdraw it as a security response (give the reason).`,
+          affected,
+        }, { status: 409 });
+      }
+      if (securityReason.length >= 3 && (affected.published.length || affected.unpublished.length)) {
+        const removed = (before?.verificationHosts ?? []).filter((h) => !nextHosts.includes(h));
+        withdrawn = { ids: [...affected.published, ...affected.unpublished].map((r) => r.id), reason: securityReason, details: { removedHosts: removed, published: affected.published.length, unpublished: affected.unpublished.length } };
+      }
+    }
     try {
-      const lab = await saveLab({ id: typeof body.id === "string" ? body.id : undefined, name, verificationHosts: [...new Set(hosts)], accreditationNote: note }, actor);
-      await audit(null, "lab_saved", actor, lab);
+      if (withdrawn) await withdrawLabDomain(labId!, withdrawn.ids, withdrawn.reason, actor, withdrawn.details);
+      const lab = await saveLab({ id: labId, name, verificationHosts: nextHosts, accreditationNote: note }, actor);
+      await audit(null, "lab_saved", actor, { ...lab, ...(withdrawn ? { securityWithdrawal: withdrawn.reason } : {}) });
+      if (withdrawn) return NextResponse.json({ lab, disabled: withdrawn.ids.length });
       return NextResponse.json({ lab });
     } catch (err) {
       if (/unique|duplicate/i.test(String(err))) return NextResponse.json({ error: "A laboratory with that name already exists." }, { status: 409 });

@@ -172,6 +172,8 @@ for (const [label, viewport] of [["desktop", { width: 1366, height: 860 }], ["mo
   await page.waitForSelector("[data-lots-table]", { timeout: 30000 });
   check("Stock: lots table shows the quarantined reconciliation lot", await page.$eval("[data-lots-table]", (t) => /RECON-TB-4-10MG/.test(t.textContent) && /Quarantined/i.test(t.textContent)));
   await page.click("[data-receive-lot]");
+  // Phase 1 baseline: the form renders after the click; typing before it exists crashed one run (timing only).
+  await page.waitForSelector("[data-lot-form='receive'] input[aria-label='Units']", { timeout: 15000 });
   await page.type("[data-lot-form='receive'] input[aria-label='Units']", "6");
   await page.type("[data-lot-form='receive'] input[aria-label='Manufacturer batch / lot']", "MFR-UI-1");
   await page.click("[data-lot-form='receive'] button[type='submit']");
