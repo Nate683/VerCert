@@ -1,0 +1,36 @@
+PASS  [REM-MIG] fixture: the catalog copy has a structured blend composition and a single-compound strength  — blend glow-blend 50mg / 10mg / 10mg; single 5-amino-1mq 50mg
+PASS  [REM-MIG] fixture: the default criterion holds the original 120% maximum
+PASS  [REM-MIG] precondition: Phase 1 schema missing → STOP, nothing applied
+PASS  [REM-MIG] dry run: applied = false
+PASS  [REM-MIG] dry run: no column or table created  — {"rec":0,"lab":false,"defs":false,"aliases":false}
+PASS  [REM-MIG] dry run: every existing value unchanged (records, criteria, labs, lots, revisions, audit)
+PASS  [REM-MIG] dry run plan: default maximum 120 → none
+PASS  [REM-MIG] dry run plan: the product-specific maximum is listed for owner review, not changed
+PASS  [REM-MIG] dry run state: the legacy BLEND quantity is listed (left as is), the single-compound one is not
+PASS  [REM-MIG] dry run plan: legacy records converted: NONE
+PASS  [REM-MIG] atomic: failure injected at statement 1 → nothing applied
+PASS  [REM-MIG] atomic: failure injected at statement 6 → nothing applied
+PASS  [REM-MIG] atomic: failure injected at statement 9 → nothing applied
+PASS  [REM-MIG] apply: no check problems
+PASS  [REM-MIG] apply: 3 record columns, laboratories.date_order, both tables  — {"rec":3,"lab":true,"defs":true,"aliases":true}
+PASS  [REM-MIG] apply: default criterion maximum removed (minimum 100% kept, purity 99 kept)  — {"product_slug":"*","mn":"100","mx":null,"p":"99.0","updated_by":"script:coa-remediation"}
+PASS  [REM-MIG] apply: the product-specific maximum is untouched
+PASS  [REM-MIG] apply: legacy quantity/purity values kept exactly; new structured columns NULL (nothing converted)
+PASS  [REM-MIG] apply: summary line 'Checks passed' with 1 maximum listed for review
+PASS  [REM-MIG] constraint: a definition id not of the form custom_<slug> refused (built-in ids are code-owned)
+PASS  [REM-MIG] constraint: unknown category refused
+PASS  [REM-MIG] constraint: unknown result format refused
+PASS  [REM-MIG] constraint: a duplicate definition name (same name_key) refused
+PASS  [REM-MIG] re-run: no problems, nothing changed
+PASS  [REM-MIG] rollback refused while a custom definition exists
+PASS  [REM-MIG] refused rollback changed nothing
+PASS  [REM-MIG] rollback refused while a record holds structured quantity data
+PASS  [REM-MIG] rollback: no problems
+PASS  [REM-MIG] rollback: remediation schema removed  — {"rec":0,"lab":false,"defs":false,"aliases":false}
+PASS  [REM-MIG] rollback: the default maximum restored to 120 (this script removed it, nobody saved since)
+PASS  [REM-MIG] rollback: the product-specific maximum still untouched
+PASS  [REM-MIG] rollback: a default row saved by an administrator after the policy keeps its value (no maximum re-imposed)
+PASS  [REM-MIG] re-apply after rollback: no problems; schema complete
+PASS  [REM-MIG] re-apply: the default maximum stays none and is reported as 'left as is'
+
+[REM-MIG] 34 passed, 0 failed (34 checks)

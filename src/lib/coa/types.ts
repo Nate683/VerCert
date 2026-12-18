@@ -49,8 +49,15 @@ export const KNOWN_TESTS = [
 // readings of it (never invented — a qualitative finding such as "Not detected" has no numeric value).
 // `status` is the laboratory-reported status as confirmed by the administrator. The separate VeriCert acceptance-
 // criteria judgment is computed (lib/coa/criteria.ts) and never stored here, so the two can't be conflated.
+//
+// Phase 1 Remediation (all optional, so findings recorded before it stay valid unchanged):
+// - definitionId: the testing-library definition (lib/coa/library.ts built-in, or a custom one) — stable; the finding
+//   keeps its own name/method/category as recorded, so editing a definition never rewrites history;
+// - analytes: individually reported analytes (heavy metals, solvents, counterions…), each with its own result/limits;
+// - page/footnote/sample: where it is printed, a footnote printed with it, the sample it belongs to (only when printed);
+// - origin/review/corrected: extracted or entered by hand; flagged for review; corrected by hand after extraction.
 export type TestResult = {
-  key: string; // a KNOWN_TESTS key, or a slug of a free-text name
+  key: string; // a library definition id (built-in keys are the Phase 1 KNOWN_TESTS keys), or a slug of a free-text name
   name: string;
   method: string | null;
   result: string | null; // exactly as printed on the certificate
@@ -61,7 +68,95 @@ export type TestResult = {
   limit?: string | null; // the reported specification / limit, as printed
   reportedStatus?: string | null; // the laboratory's own status word as printed ("Pass", "Conforms"…)
   source?: string | null; // the passage it was read from (extraction provenance)
+  id?: string;
+  definitionId?: string | null;
+  category?: string | null;
+  analytes?: Analyte[];
+  page?: number | null;
+  footnote?: string | null;
+  sample?: string | null;
+  origin?: ResultOrigin;
+  review?: boolean;
+  corrected?: boolean;
 };
+
+// Where a value came from. "extracted" = read from the PDF by the system; "manual" = entered by an administrator.
+export type ResultOrigin = "extracted" | "manual";
+
+// One individually reported analyte of a finding. Detection / quantification limits are analytical limits, never the
+// laboratory's acceptance limit; "ND" stays "ND" (never zero, never a pass).
+export type Analyte = {
+  id: string;
+  name: string;
+  method: string | null;
+  result: string | null; // as printed
+  unit: string | null; // as printed (or from the column header, e.g. "LOQ (ppm)")
+  loq: string | null; // limit of quantification, as printed
+  lod: string | null; // limit of detection, as printed
+  limit: string | null; // the laboratory's acceptance limit, as printed
+  reportedStatus: string | null; // the laboratory's own status word, as printed
+  sample: string | null; // only when printed
+  page: number | null;
+  source: string | null;
+  origin: ResultOrigin;
+  qualifier?: string | null;
+  numeric?: number | null;
+  corrected?: boolean;
+};
+
+// --- Measured quantity and chromatographic purity (Phase 1 Remediation) -----------------------------------------------
+// A certificate may report several compounds (blends) and several sample vials. Every reported measurement is kept, as
+// printed, with its component, its sample (only when the laboratory prints one) and its page. Nothing is averaged,
+// nothing is summed across vials, and no component ratio is ever assumed.
+
+// The component a measurement belongs to. labeledMg is the labeled component quantity ONLY when established: from the
+// catalog's structured blend composition, from a single-compound strength, or entered by an administrator.
+export type QuantityComponent = {
+  key: string; // normalized name — the join key for measurements
+  name: string; // as printed, or the catalog name
+  productSlug: string | null; // permanent component association (the catalog component product), when matched
+  labeledMg: number | null;
+  labeledSource: "catalog" | "strength" | "manual" | null;
+};
+
+export type Measurement = {
+  id: string;
+  componentKey: string | null; // null = the product as a whole (single compound), or combined (purity of a blend)
+  sample: string | null; // as printed ("Vial 1"); null when the laboratory prints no sample identifier
+  position: number; // printed order (1-based) — an ordering, never a sample identifier
+  printed: string; // exactly as printed, e.g. "11.98 mg", ">99.80%"
+  method: string | null;
+  page: number | null;
+  source: string | null;
+  origin: ResultOrigin;
+  review?: boolean; // extraction could not read it with certainty
+  corrected?: boolean; // an extracted value an administrator corrected by hand
+  note?: string | null;
+};
+
+// A statement the laboratory printed (a reported total, or that the test was not performed), with its provenance.
+export type PrintedStatement = { printed: string; page: number | null; source: string | null };
+
+// How the value was located by extraction (never a laboratory finding): "extracted" = located completely;
+// "incomplete" = located, but a part could not be read; "not_located" = extraction found nothing (NOT "not tested").
+export type LocateState = "extracted" | "incomplete" | "not_located" | "manual";
+
+export type QuantityData = {
+  components: QuantityComponent[];
+  measurements: Measurement[];
+  reportedTotal: PrintedStatement | null; // only when the laboratory prints a total
+  notPerformed: PrintedStatement | null; // only when the laboratory explicitly prints that it was not tested
+  located: LocateState;
+};
+
+export type PurityData = {
+  measurements: Measurement[]; // componentKey null = combined chromatographic purity of the whole product
+  notPerformed: PrintedStatement | null;
+  located: LocateState;
+};
+
+// An extracted item an administrator deliberately removed: re-extraction never silently brings it back.
+export type RemovedItem = { kind: "finding" | "analyte" | "quantity" | "purity"; fingerprint: string; label: string; by: string; at: string };
 
 export type CoaRecord = {
   id: string;
@@ -139,6 +234,14 @@ export type CoaRecord = {
   entryKind: EntryKind | null;
   // Resolved identity findings (an extraction candidate shown to be wrong, or a documented association).
   identityResolutions: IdentityResolution[];
+  // --- Phase 1 Remediation (scripts/coa-remediation.mjs) ---
+  // Structured purity / measured quantity (every component, every sample). NULL = a record from before the
+  // remediation: its single legacy purity/quantity values are read as they are and flagged where they can't be
+  // interpreted (never silently converted into a complete blend measurement) — lib/coa/measurements.ts.
+  purityData: PurityData | null;
+  quantityData: QuantityData | null;
+  // Extracted items deliberately removed by an administrator (re-extraction never re-adds them).
+  removedItems: RemovedItem[];
 };
 
 export const ENTRY_KINDS = ["new_lot", "historical_lot", "retest"] as const;
@@ -150,6 +253,9 @@ export type IdentityResolution = {
   message: string; // the exact finding resolved — a changed finding needs a new resolution
   resolution: "extraction_incorrect" | "documented_association";
   note: string;
+  // Strength only (Remediation final corrections): the strength the PDF really prints, verified by the server to be
+  // printed in the stored PDF. A strength conflict has no other resolution.
+  correctedValue?: string;
   by: string;
   at: string;
 };
@@ -237,8 +343,21 @@ export type ExtractionReport = {
   rejected: { field: string; value: string; reason: string }[];
   notes: string[];
   // Re-extraction: values the document gives that differ from a field an administrator set by hand. Never applied
-  // without an explicit choice (accept_extracted).
-  discrepancies?: { field: string; current: string | null; extracted: string; source: string }[];
+  // without an explicit choice (accept_extracted). `field` is a record field, or (Remediation) a structured item path
+  // such as "finding:heavy_metals", "analyte:heavy_metals/arsenic", "quantity:ipamorelin#1", "purity:#2".
+  // `value`: the extracted item itself (a finding, or a purity / quantity structure), applied as-is when accepted.
+  discrepancies?: { field: string; current: string | null; extracted: string; source: string; page?: number | null; label?: string; value?: unknown }[];
+  // --- Phase 1 Remediation ---
+  // The page each found scalar field was read from (found[field] keeps value + source).
+  pages?: Record<string, number | null>;
+  // Dates: every candidate printed under a recognised label, so a conflict is shown, never silently resolved.
+  dateCandidates?: { field: "issuedOn" | "testedOn"; printed: string; date: string | null; label: string; page: number | null; source: string; note?: string }[];
+  // Rows found inside a results table that match no testing definition: shown for review, recordable by hand.
+  unrecognized?: { name: string; result: string | null; page: number | null; source: string }[];
+  // Extracted findings / measurements not re-added because an administrator removed them earlier.
+  skippedRemoved?: string[];
+  // The structured layer's version (lets a later reader tell which rules produced the record).
+  engine?: string;
 };
 
 export type Laboratory = {
@@ -246,6 +365,41 @@ export type Laboratory = {
   name: string;
   verificationHosts: string[]; // hosts on which this laboratory publishes per-certificate verification records
   accreditationNote: string | null;
+  // How this laboratory prints numeric dates (Remediation): "MDY" = 9/25/2026, "DMY" = 25/9/2026. Only used to read a
+  // date whose day and month are both ≤ 12; unset = such a date is left empty for the administrator (never guessed).
+  dateOrder?: "MDY" | "DMY" | null;
+};
+
+// --- Laboratory testing library (Phase 1 Remediation; lib/coa/library.ts) ------------------------------------------------
+export const TEST_CATEGORIES = [
+  { key: "identity", name: "Identity and Characterization" },
+  { key: "physical", name: "Physical and Chemical Properties" },
+  { key: "microbiological", name: "Microbiological Testing" },
+  { key: "contaminants", name: "Contaminants and Impurities" },
+  { key: "consistency", name: "Consistency and Uniformity" },
+  { key: "packaging", name: "Packaging and Container Integrity" },
+  { key: "advanced", name: "Advanced Analytical Testing" },
+] as const;
+export type TestCategory = (typeof TEST_CATEGORIES)[number]["key"];
+export const RESULT_FORMATS = ["qualitative", "numeric", "analytes", "text"] as const;
+export type ResultFormat = (typeof RESULT_FORMATS)[number];
+
+// A testing definition: what a finding IS (never that it was performed — only documented findings populate results).
+export type TestDefinition = {
+  id: string; // stable: built-in ids are fixed in code; custom ids are "custom_<slug>" and never change
+  name: string;
+  category: TestCategory;
+  methods: string[]; // analytical methods associated with it (an identity finding by HPLC vs by LC-MS, …)
+  resultFormat: ResultFormat;
+  units: string[];
+  limits: string | null; // typical limit text, informational only (the printed limit is what a finding records)
+  analyteMode: boolean; // results are reported per analyte (elements, solvents, counterions…)
+  aliases: string[]; // printed names recognised for it (built-in + administrator-added)
+  builtin: boolean;
+  active: boolean;
+  dedicated?: "purity" | "quantity" | "appearance"; // recorded in a dedicated certificate field, not as a finding
+  knownAnalytes?: string[]; // common analyte names — a hint for table reading, never a list of expected results
+  note?: string; // the scientific distinction it keeps (e.g. bioburden is not sterility)
 };
 
 export type AcceptanceCriteria = {

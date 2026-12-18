@@ -1,0 +1,22 @@
+PASS  [STRENGTH-UI] U1: the administrator's 5mg / 5mg selection saved (manual selection is possible)  — bc138a5b-4706-4b5b-ac25-9a3360755653
+PASS  [STRENGTH-UI] U1: …and the printed 20 mg remains a hard error after it (server state)  — identity_strength,not_reviewed
+PASS  [STRENGTH-UI] U1: the interface shows the strength identity finding
+PASS  [STRENGTH-UI] U1: NO 'documented association' option is offered for a strength conflict
+PASS  [STRENGTH-UI] U1: the help text says a printed strength can't be overridden  — The certificate states strength "20 mg", but the record is for 5mg / 5mg. A strength the laboratory document prints can't be overridden: choose the matching strength — or, only if the extraction read 
+PASS  [STRENGTH-UI] U1: Approve is disabled
+PASS  [STRENGTH-UI] U1: Publish is disabled
+PASS  [STRENGTH-UI] U1: the correction button is disabled until a value and a note are given
+PASS  [STRENGTH-UI] U2: the correction button enables once both are given
+PASS  [STRENGTH-UI] U2: the interface shows the server's refusal (the value isn't printed in the PDF)  — "5mg / 5mg" isn't printed in the PDF. A correction must be the strength the laboratory document actually prints.
+PASS  [STRENGTH-UI] U2: the finding stays open; no resolution was stored (server state)
+PASS  [STRENGTH-UI] U2: Approve stays disabled
+PASS  [STRENGTH-UI] U3: the wrong extraction candidate (25 mg vs 10mg) is flagged
+PASS  [STRENGTH-UI] U3: Approve is disabled before the correction
+PASS  [STRENGTH-UI] U3: the correction is stored with its value (server state)
+PASS  [STRENGTH-UI] U3: the identity panel is gone from the interface
+PASS  [STRENGTH-UI] U3: Approve is enabled once nothing else is open (approval is not clicked)  — canApprove=true
+PASS  [STRENGTH-UI] MOBILE: the strength correction input fits a 390 px viewport  — 317
+PASS  [STRENGTH-UI] no page errors
+PASS  [STRENGTH-UI] PRIVACY: nothing was published
+
+[STRENGTH-UI] 20 passed, 0 failed (20 checks)

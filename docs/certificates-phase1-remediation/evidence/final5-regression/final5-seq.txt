@@ -1,0 +1,63 @@
+start 12-18 15:55  build vIOKKvB0Om2VxaBLkeist  HEAD b688b4f
+exit 0  12-18 15:55  rem/final5-coa-unit.txt  [COA-UNIT] 169 passed, 0 failed (169 checks)
+exit 0  12-18 15:56  rem/final5-migration.txt  [MIG] 35 passed, 0 failed (35 checks)
+exit 0  12-18 15:56  rem/final5-r1-mig.txt  [R1-MIG] 44 passed, 0 failed (44 checks)
+exit 0  12-18 15:56  rem/final5-cc1-mig.txt  Checks passed: every other column of every record, strengths, files, audit, lots, revisions and alerts unchanged; 0 back
+exit 0  12-18 15:56  rem/final5-lot-mig.txt  [LOT-MIG] 25 passed, 0 failed (25 checks)
+exit 0  12-18 15:56  rem/final5-cc2-mig.txt  Checks passed: function updated; alert table created and empty; lots, stock, movements, allocations, orders, certificate
+exit 0  12-18 15:56  rem/final5-p1-mig.txt  [P1-MIG] 22 passed, 0 failed (22 checks)
+exit 0  12-18 15:56  rem/final5-p1-apply.txt  Checks passed: every pre-existing value of every certificate, file, audit, revision, alert, laboratory, criterion, stren
+exit 0  12-18 15:56  rem/final5-engine.txt  125 passed, 0 failed (125 checks)
+exit 0  12-18 15:56  rem/final5-rem-unit.txt  [REM-UNIT] 144 passed, 0 failed (144 checks)
+exit 0  12-18 15:57  rem/final5-rem-mig.txt  [REM-MIG] 34 passed, 0 failed (34 checks)
+exit 0  12-18 15:57  rem/final5-rem-dryrun.txt  
+exit 0  12-18 15:57  rem/final5-rem-apply.txt  Checks passed: every pre-existing value of every certificate, lot, file, audit, revision, alert, laboratory, criterion (
+free MB before: 1986
+exit 0  12-18 15:57  [A] 143 passed, 0 failed (143 checks)  (rem/final5-api-A.txt t-api.mjs)
+free MB before: 2042
+exit 0  12-18 15:58  [UI] 43 passed, 0 failed (43 checks)  (rem/final5-ui.txt t-ui.mjs)
+free MB before: 1959
+exit 0  12-18 15:58  [S2] 35 passed, 0 failed (35 checks)  (rem/final5-stage2.txt t-stage2.mjs)
+free MB before: 1687
+exit 0  12-18 15:59  [REG] 36 passed, 0 failed (36 checks)  (rem/final5-regress.txt t-regress.mjs)
+free MB before: 1337
+exit 0  12-18 15:59  [B] 40 passed, 0 failed (40 checks)  (--sim rem/final5-api-B.txt t-api.mjs)
+free MB before: 1378
+exit 0  12-18 15:59  [R1-APP] 66 passed, 0 failed (66 checks)  (rem/final5-r1-app.txt t-refinements-app.mjs)
+free MB before: 1515
+exit 0  12-18 16:02  [R1-UI] 58 passed, 0 failed (58 checks)  (rem/final5-r1-ui.txt t-refinements-ui.mjs)
+free MB before: 1896
+exit 0  12-18 16:05  [V2-UI] 105 passed, 0 failed (105 checks)  (rem/final5-v2-ui.txt t-visual2-ui.mjs)
+free MB before: 1744
+exit 0  12-18 16:10  [V3] 182 passed, 0 failed (182 checks)  (rem/final5-v3-ui.txt t-visual3-ui.mjs)
+free MB before: 1935
+exit 0  12-18 16:11  [V3-SIGNED-IN] 15 passed, 0 failed (15 checks)  (rem/final5-v3-signed-in.txt t-visual3-baseline.mjs compare)
+free MB before: 1755
+exit 0  12-18 16:12  [CERTS] 56 passed, 0 failed (56 checks)  (--sim rem/final5-certs.txt t-certs.mjs)
+free MB before: 2007
+exit 0  12-18 16:12  [LOT-REL] 34 passed, 0 failed (34 checks)  (rem/final5-lot-ui.txt t-lot-release-ui.mjs)
+free MB before: 2040
+exit 0  12-18 16:13  [P1-API] 169 passed, 0 failed (169 checks)  (rem/final5-p1-api.txt t-coa-phase1-api.mjs)
+free MB before: 1852
+exit 0  12-18 16:14  [P1-UI] 30 passed, 0 failed (30 checks)  (rem/final5-p1-ui.txt t-coa-phase1-ui.mjs)
+free MB before: 1923
+exit 0  12-18 16:14  [MAT-EDIT] 87 passed, 0 failed (87 checks)  (rem/final5-mat-edit.txt t-coa-material-edit.mjs)
+free MB before: 1917
+exit 0  12-18 16:15  81 passed, 0 failed  (rem/final5-rem-api.txt t-coa-rem-api.mjs)
+free MB before: 1990
+exit 0  12-18 16:16  [REM-UI] 26 passed, 0 failed (26 checks)  (rem/final5-rem-ui.txt t-coa-rem-ui.mjs)
+free MB before: 2127
+exit 0  12-18 16:16  [STRENGTH] 29 passed, 0 failed (29 checks)  (rem/final5-t-coa-strength.txt t-coa-strength.mjs)
+free MB before: 2164
+exit 0  12-18 16:16  [STRENGTH-UI] 20 passed, 0 failed (20 checks)  (rem/final5-t-coa-strength-ui.txt t-coa-strength-ui.mjs)
+free MB before: 2199
+exit 0  12-18 16:17  [LIMITS] 39 passed, 0 failed (39 checks)  (rem/final5-t-coa-limits.txt t-coa-limits.mjs)
+free MB before: 2005
+exit 0  12-18 16:17  [DATES] 19 passed, 0 failed (19 checks)  (rem/final5-t-coa-dates.txt t-coa-dates.mjs)
+free MB before: 2025
+exit 0  12-18 16:17  [INTEGRITY] 19 passed, 0 failed (19 checks)  (rem/final5-t-coa-integrity.txt t-coa-integrity.mjs)
+free MB before: 2139
+exit 0  12-18 16:18  [MAXIMA] 24 passed, 0 failed (24 checks)  (rem/final5-t-coa-maxima.txt t-coa-maxima.mjs)
+free MB before: 2133
+exit 0  12-18 16:18  [EDITOR-SHOTS] 11 passed, 0 failed (11 checks)  (rem/final5-t-coa-editor-shots.txt t-coa-editor-shots.mjs)
+end 12-18 16:18

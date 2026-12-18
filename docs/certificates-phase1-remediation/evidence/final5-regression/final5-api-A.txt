@@ -1,0 +1,145 @@
+PASS  [A] auth: all 20 Stage 3 executive endpoints refuse a signed-out request (401)  — 20/20
+PASS  [A] auth: all 20 refuse a signed-in customer (401)  — 20/20
+PASS  [A] auth: a staff session without two-factor is refused
+PASS  [A] auth: /office staff have the same order access as /command
+PASS  [A] simulation endpoint does not exist when simulation is off (404, even for staff)
+PASS  [A] payments: by default NO method is offered — not even bank transfer or Zelle, whose local details are set  — none
+PASS  [A] payments: bank transfer and Zelle are reported ready but switched off
+PASS  [A] payments: response contains no secret-like values
+PASS  [A] payments: every one of the 8 methods is reported with liveIntegration false
+PASS  [A] payments: the generic Site Content endpoint can't write the payment settings (403)
+PASS  [A] checkout: bank_transfer refused on a direct API request while switched off (400)
+PASS  [A] checkout: zelle refused on a direct API request while switched off (400)
+PASS  [A] checkout: bitcoin refused on a direct API request while switched off (400)
+PASS  [A] checkout: ethereum refused on a direct API request while switched off (400)
+PASS  [A] checkout: usdc refused on a direct API request while switched off (400)
+PASS  [A] checkout: ach refused on a direct API request while switched off (400)
+PASS  [A] checkout: card refused on a direct API request while switched off (400)
+PASS  [A] checkout: apple_pay refused on a direct API request while switched off (400)
+PASS  [A] checkout: google_pay refused on a direct API request while switched off (400)
+PASS  [A] checkout: crypto refused on a direct API request while switched off (400)
+PASS  [A] checkout: no order was saved by any refused request (the only orders are the pre-Stage-3 bank-transfer ones)
+PASS  [A] checkout: a switched-off method is refused on a direct API request (400)  — That payment method isn't available right now. Please choose another.
+PASS  [A] payments: switches saved
+PASS  [A] payments: switching provider methods on does NOT offer them (no provider)
+PASS  [A] payments: Zelle switched on + recipient configured → offered
+PASS  [A] checkout: bitcoin refused by the server even when switched on (400)
+PASS  [A] checkout: card refused by the server even when switched on (400)
+PASS  [A] checkout: ach refused by the server even when switched on (400)
+PASS  [A] checkout: apple_pay refused by the server even when switched on (400)
+PASS  [A] payments: the change is in the activity log with what changed  — bitcoin on, ethereum on, usdc on, zelle on, ach on, card on, apple_pay on, google_pay on, bank_transfer on
+PASS  [A] payments: a reservation window under 5 minutes is rejected (400)
+PASS  [A] ordering gate: switched off → 403 before anything is saved
+PASS  [A] reconciliation-only stock: home (signed out) shows no count and no in-stock state  — 0 counts, inStock=false, remaining>0=false
+PASS  [A] reconciliation-only stock: home (signed in) shows no count and no in-stock state  — 0 counts, inStock=false, remaining>0=false
+PASS  [A] reconciliation-only stock: catalog shows no count and no in-stock state  — 0 counts, inStock=false, remaining>0=false
+PASS  [A] reconciliation-only stock: product page shows no count and no in-stock state  — 0 counts, inStock=false, remaining>0=false
+PASS  [A] checkout: stock only in the quarantined reconciliation lot is not orderable (409)  — Not enough stock for: kpv. Please adjust your cart.
+PASS  [A] shop (signed in): a product whose only stock is quarantined is OutOfStock, no Add to Cart
+PASS  [A] lots: received lot starts pending/untested and is not sellable
+PASS  [A] lots: approving an untested lot without justification is refused (400)  — A lot can't be approved without a VeriCert lot number. Enter the VeriCert lot number first.
+PASS  [A] D4 (API): a tested lot without a VeriCert lot number can't be approved (400, says why)  — A lot can't be approved without a VeriCert lot number. Enter the VeriCert lot number first.
+PASS  [A] D4 (API): the same lot approves once its VeriCert lot number is given
+PASS  [A] lots: receive + approve (testing passed) via API
+PASS  [A] lots: a double-submitted receive creates one lot
+PASS  [A] adjustments: a lot is required (400)
+PASS  [A] adjustments: a lot of another strength is refused (400)
+PASS  [A] adjustments: removal from a lot moves the lot and the SKU together
+PASS  [A] adjustments: a stale count correction is refused (409 stale)
+PASS  [A] shop (signed in): after approval the product is InStock with Add to Cart
+PASS  [A] lots: splitting the reconciliation lot creates a pending lot; SKU total unchanged
+PASS  [A] lots: traceability history lists the transfer in
+PASS  [A] checkout (Zelle): order created  — {"reference":"VC-S7R3MG"}
+PASS  [A] checkout: the same attempt submitted twice returns the same order
+PASS  [A] checkout: 6 simultaneous submissions of one attempt create one order  — 200,200,200,200,200,200
+PASS  [A] Zelle: nothing reserved or deducted at order creation
+PASS  [A] pricing: line price and total come from the catalog, not the request
+PASS  [A] order page: Zelle shows the configured recipient and the reference, no bank details
+PASS  [A] checkout: more than the sellable quantity is refused (409)
+PASS  [A] checkout: a strength not marked In Stock is refused (409)
+PASS  [A] checkout: an inactive strength is refused (400)
+PASS  [A] confirm: without a reference → 400, nothing changed
+PASS  [A] confirm: without the attestation → 400
+PASS  [A] confirm: a bare click (empty body) → 400
+PASS  [A] confirm: wrong amount → 409, NOT confirmed, order in review
+PASS  [A] confirm: correct reference + amount → confirmed and stock deducted
+PASS  [A] lots: a new order line carries no assumed lot number
+PASS  [A] lots: the order page shows the ACTUAL allocated VeriCert lot
+PASS  [A] lots: …and not the product's listed batch  — (product lists no batch)
+PASS  [A] notifications: one 'payment confirmed' message, no hold message
+PASS  [A] email (dev log): the payment-confirmed email names the allocated lot
+PASS  [A] lots: a stored (assumed) lot number on an old order line is not shown to the customer
+PASS  [A] confirm: reference, amount, date, administrator and time stored on the order
+PASS  [A] confirm: activity log names the reference
+PASS  [A] confirm: a second confirmation of the same order → 409, no second deduction
+PASS  [A] confirm: a reference already used on another order → 409 with a clear message
+PASS  [A] order detail: lines, allocations (lot), events and movements returned
+PASS  [A] ship: tracking number required (400)
+PASS  [A] fulfillment: processing → shipped recorded with tracking; backwards refused
+PASS  [A] cancel: refused after shipment (409)
+PASS  [A] partial refund (API): partially refunded, cumulative 10, no stock change
+PASS  [A] partial refund (API): double submission recorded once
+PASS  [A] second partial refund (API): cumulative 20; refunding past the amount paid → 400, nothing changed
+PASS  [A] revenue: a partially refunded order counts at its net amount (all-time revenue −20)  — 323 → 303
+PASS  [A] refund after shipment: remaining balance → fully refunded, stock NOT restored
+PASS  [A] revenue: a fully refunded order no longer counts  — 323 → 185
+PASS  [A] refund history: three refunds recorded (10, 10, remainder)
+PASS  [A] return restock: +1 into the shipped lot; the repeat is recorded once
+PASS  [A] return: more than shipped is refused (400)
+PASS  [A] cancel before payment: ok; repeat is harmless
+PASS  [A] void: needs a reason of 10+ characters (400)
+PASS  [A] void: restores stock, returns the order to pending, frees the reference
+PASS  [A] void: history keeps the voided reference and the voiding administrator
+PASS  [A] review: stock gone by confirmation → payment recorded, review opened, nothing deducted
+PASS  [A] hold notification: exactly one 'payment received — completing a check' message; no 'processing' message
+PASS  [A] order page during the hold: says payment received and a final check is under way
+PASS  [A] order page during the hold: no internal reason, nothing about stock, no 'Thank you — your order is in'
+PASS  [A] email (dev log): one hold email for the order, and no 'now processing' email
+PASS  [A] hold email: plain, says payment received + final check, no suspicion/stock/reason wording
+PASS  [A] review: an order in review can't be shipped (409)
+PASS  [A] review: allocate now refused while still short (409), nothing changed
+PASS  [A] review: allocate now succeeds once stock arrives; review cleared
+PASS  [A] after the hold: one 'payment confirmed — processing' message now; still one hold message
+PASS  [A] email (dev log): the 'processing' email follows the hold exactly once
+PASS  [A] reallocation (API) setup: order placed  — 200 {"reference":"VC-9LWQZZ"}
+PASS  [A] reallocation (API): quarantining the lot puts the order in review
+PASS  [A] D5: the customer is told once that payment was received and shipping is held
+PASS  [A] D5: order page shows 'payment received / final check', nothing about the lot, quarantine or reason
+PASS  [A] D5: the hold email is the approved copy — no quarantine, lot, reason, stock or review wording; no 'reply'
+PASS  [A] reallocation (API): reason required (400); without approved stock → on hold, nothing moved
+PASS  [A] reallocation (API): the failed reallocation continues the same hold — still exactly one hold message
+PASS  [A] reallocation (API): moved to the approved lot, original kept as restored, replacement linked
+PASS  [A] reallocation (API): recorded with the administrator
+PASS  [A] reallocation (API): the order can ship afterwards
+PASS  [A] reconciliation lot (API): counted down to 0 — SKU physical 0, movement recorded, still quarantined
+PASS  [A] receive (API): actual stock into a lot identified by its VeriCert lot number only (pending)
+PASS  [A] …stored without a manufacturer lot, pending, not sellable; SKU total = 8
+PASS  [A] review: closing requires a 10+ character note (400)
+PASS  [A] pre-Stage-3 paid order: cancel returns units to the quarantined reconciliation lot
+PASS  [A] search: by order number
+PASS  [A] search: by email
+PASS  [A] search: by SKU
+PASS  [A] search: by customer name
+PASS  [A] filter: payment status
+PASS  [A] filter: fulfillment status
+PASS  [A] filter: needs review
+PASS  [A] filter: date range (none in 2000)
+PASS  [A] filter: malformed status value ignored, not injected
+PASS  [A] reservations: view loads with heartbeat
+PASS  [A] cron: refused without / with a wrong secret (401)
+PASS  [A] cron: runs with the secret and the heartbeat shows the cron run
+PASS  [A] cron /api/cron/reservations: every missing / malformed / wrong credential → 401, body has no secret  — 401,401,401,401,401,401,401,401,401,401
+PASS  [A] cron /api/cron/subscriptions: every missing / malformed / wrong credential → 401, body has no secret  — 401,401,401,401,401,401,401,401,401,401
+PASS  [A] cron /api/cron/subscriptions: runs with the secret (200), response has no secret  — 200
+PASS  [A] cron: two immediate authorized runs both succeed (200)
+PASS  [A] cron heartbeat: each run is recorded (2 more cron runs) and the tab shows the latest cron run as just now (well inside the 26 h stale threshold)  — {"lastCronRun":"2026-12-18T20:57:24.975Z","lastAnyRun":"2026-12-18T20:57:24.975Z","lastAnySource":"cron","runsLast24h":3}
+PASS  [A] cron: the secret never appears in the server log
+PASS  [A] test orders present after the migration as payment cancelled
+PASS  [A] financials: the test orders add nothing to revenue (all-time, gross), even with their legacy status not cancelled  — 474.95000000000005 / 474.95000000000005
+PASS  [A] financials: control — the same orders with a confirmed payment would add exactly their totals  — 474.95000000000005 + 100 vs 574.95
+PASS  [A] customers: lifetime value unchanged by the test orders  — 474.95000000000005/474.95000000000005
+PASS  [A] financials back to baseline after restoring the test orders
+PASS  [A] customer metrics SQL (segments) runs with the payment-status exclusion  — 200
+PASS  [A] end state: every SKU still reconciled to its lots
+
+[A] 143 passed, 0 failed (143 checks)

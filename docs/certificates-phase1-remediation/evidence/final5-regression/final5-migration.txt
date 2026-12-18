@@ -1,0 +1,37 @@
+PASS  [MIG] dry run writes nothing
+PASS  [MIG] dry run prints a content manifest (products, strengths with SKU/price/status, content fingerprints)
+PASS  [MIG] dry run lists the Stage 2 partial refunds and status changes
+PASS  [MIG] dry run reports BPC-157-20MG deactivated and untouched
+PASS  [MIG] dry run maps the owner-confirmed test orders to payment cancelled (not confirmed)
+PASS  [MIG] dry run: the same shape NOT on the owner's list keeps the generic rule (VC-LEG009 → confirmed / cancelled)
+PASS  [MIG] dry run: shipped + fully refunded → refunded / shipped, no status change (VC-LEG010)
+PASS  [MIG] a listed test order that is refunded STOPS the migration (nothing executed)
+PASS  [MIG] a listed test order that is no longer cancelled STOPS the migration (nothing executed)
+PASS  [MIG] an ACTIVE BPC-157 20mg stops the migration (nothing executed)
+PASS  [MIG] guard: a product changed mid-migration → the migration fails  —   6. in-transaction guard over: products, product_strengths, strength_inventory, inventory_movements, legacy_inventory, coa_records, coa_lots, coa_files, subscriptions, orders_except_status — any change rolls everything back [stage3-orders] Failed: stage3 guard: protected data changed (products); the migration was rolled back and nothing was applied
+PASS  [MIG] guard: nothing was applied (no Stage 3 objects, products/stock/movements unchanged)
+PASS  [MIG] clean apply: checks pass  — Checks passed: 34 quarantined reconciliation lot(s), 0 approved; every SKU reconciled to its lots; products, strengths, prices, SKUs, stock rows, existing movements, legacy inventory, certificates and subscriptions unchanged (also enforced inside the transaction); BPC-157-20MG still deactivated; 2 listed order status change(s) only. 
+PASS  [MIG] clean apply: products, strengths (prices, SKUs, status, active), stock rows and certificates byte-identical
+PASS  [MIG] BPC-157 20mg still deactivated after the migration, no lot created for it (0 units)
+PASS  [MIG] every reconciliation lot is quarantined  — {"n":34,"q":34}
+PASS  [MIG] Stage 2 partial refund (unshipped) → partially_refunded / cancelled
+PASS  [MIG] Stage 2 partial refund (shipped) → partially_refunded / shipped, status still shipped
+PASS  [MIG] Stage 2 full refund → refunded
+PASS  [MIG] VC-E3SQJ9: payment cancelled / fulfillment cancelled / status cancelled — not paid  — ["cancelled","cancelled","cancelled"]
+PASS  [MIG] VC-E3SQJ9: no payment confirmation recorded (source, confirmed at/by all empty)
+PASS  [MIG] VC-E3SQJ9: original paid_at and cancelled_at kept exactly
+PASS  [MIG] VC-E3SQJ9: one audit note recording the owner's classification
+PASS  [MIG] VC-38UTPQ: payment cancelled / fulfillment cancelled / status cancelled — not paid  — ["cancelled","cancelled","cancelled"]
+PASS  [MIG] VC-38UTPQ: no payment confirmation recorded (source, confirmed at/by all empty)
+PASS  [MIG] VC-38UTPQ: original paid_at and cancelled_at kept exactly
+PASS  [MIG] VC-38UTPQ: one audit note recording the owner's classification
+PASS  [MIG] no other order received the test-order note
+PASS  [MIG] control VC-LEG009 (same shape, not listed): confirmed / cancelled with legacy confirmation — generic rule unchanged
+PASS  [MIG] legitimate paid order (VC-LEG002) → confirmed / allocated, legacy confirmation, status paid
+PASS  [MIG] legitimate shipped order (VC-LEG003) → confirmed / shipped, status shipped
+PASS  [MIG] shipped + fully refunded (VC-LEG010) → refunded / shipped, status shipped
+PASS  [MIG] cancelled, never paid (VC-LEG004) → cancelled / cancelled, no confirmation
+PASS  [MIG] every order's Stage 2 columns (timestamps, amounts, refund fields, items) unchanged; only the 2 listed status changes (VC-LEG005, VC-LEG007), status column only  — VC-LEG007,VC-LEG005
+PASS  [MIG] re-running the migration does nothing
+
+[MIG] 35 passed, 0 failed (35 checks)

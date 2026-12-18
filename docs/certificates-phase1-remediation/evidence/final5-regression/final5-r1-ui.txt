@@ -1,0 +1,60 @@
+PASS  [R1-UI] desktop: the signed-out header shows the compound search
+PASS  [R1-UI] desktop: placeholder alternates "COMPOUNDS & PRICES" / "SEARCH COMPOUNDS" (no count in the placeholder)  — COMPOUNDS & PRICES / SEARCH COMPOUNDS
+PASS  [R1-UI] desktop: the switch is a fade (opacity dips below 1)  — min opacity 0.00
+PASS  [R1-UI] desktop: rotation stops on focus (same placeholder for 4 s)  — COMPOUNDS & PRICES
+PASS  [R1-UI] desktop: on focus with an empty field: only "View All Compounds & Prices →" (Package 3: no count)  — {"results":0,"button":"View All Compounds & Prices →"}
+PASS  [R1-UI] desktop: typing "bpc" finds BPC-157 with its strengths and prices exactly as the catalog  — {"slug":"bpc-157","name":"BPC-157","img":true,"strengths":["10mg · $64.99"]}
+PASS  [R1-UI] desktop: results show the existing product photo when there is one  — imageUrl set
+PASS  [R1-UI] desktop: placeholder hidden while typing (no rotation)
+PASS  [R1-UI] desktop: search by CAS number (89030-95-5 → GHK-Cu first)  — ghk-cu,glow-blend,klow-blend
+PASS  [R1-UI] desktop: search by alternate name ("no dac" → the CJC-1295 / Ipamorelin blend; the hidden CJC-1295 No DAC product never appears)  — cjc-1295-ipamorelin-blend
+PASS  [R1-UI] desktop: hidden TB-500 isn't searchable signed out  — no results
+PASS  [R1-UI] desktop: no horizontal scroll with the results open
+PASS  [R1-UI] desktop: choosing a compound goes to /register  — http://localhost:3300/register
+PASS  [R1-UI] desktop: choosing a strength goes to /register
+PASS  [R1-UI] desktop: the list covers the whole screen (not confined to the header) and is tall enough to read  — overlay {"top":0,"left":0,"w":1366,"h":860}, sheet 764px, 13 rows fully visible
+PASS  [R1-UI] desktop: View All opens a compact alphabetical list of all 30 compounds (no product cards or images)  — 30 rows
+PASS  [R1-UI] desktop: each row shows the compound's strengths and prices  — 5-Amino-1MQ50mg $115.00
+PASS  [R1-UI] desktop: the list fits the screen (no horizontal scroll), focus moves to its close button  — 347–1019
+PASS  [R1-UI] desktop: Escape closes the list
+PASS  [R1-UI] desktop: choosing a compound in the list goes to /register
+PASS  [R1-UI] phone: the signed-out header shows the compound search
+PASS  [R1-UI] phone: placeholder alternates "VIEW COMPOUNDS & PRICES" / "SEARCH COMPOUNDS" (no count in the placeholder)  — SEARCH COMPOUNDS / VIEW COMPOUNDS & PRICES
+PASS  [R1-UI] phone: the switch is a fade (opacity dips below 1)  — min opacity 0.02
+PASS  [R1-UI] phone: rotation stops on focus (same placeholder for 4 s)  — SEARCH COMPOUNDS
+PASS  [R1-UI] phone: on focus with an empty field: only "View All Compounds & Prices →" (Package 3: no count)  — {"results":0,"button":"View All Compounds & Prices →"}
+PASS  [R1-UI] phone: typing "bpc" finds BPC-157 with its strengths and prices exactly as the catalog  — {"slug":"bpc-157","name":"BPC-157","img":true,"strengths":["10mg · $64.99"]}
+PASS  [R1-UI] phone: results show the existing product photo when there is one  — imageUrl set
+PASS  [R1-UI] phone: placeholder hidden while typing (no rotation)
+PASS  [R1-UI] phone: search by CAS number (89030-95-5 → GHK-Cu first)  — ghk-cu,glow-blend,klow-blend
+PASS  [R1-UI] phone: search by alternate name ("no dac" → the CJC-1295 / Ipamorelin blend; the hidden CJC-1295 No DAC product never appears)  — cjc-1295-ipamorelin-blend
+PASS  [R1-UI] phone: hidden TB-500 isn't searchable signed out  — no results
+PASS  [R1-UI] phone: no horizontal scroll with the results open
+PASS  [R1-UI] phone: choosing a compound goes to /register  — http://localhost:3300/register
+PASS  [R1-UI] phone: choosing a strength goes to /register
+PASS  [R1-UI] phone: the list covers the whole screen (not confined to the header) and is tall enough to read  — overlay {"top":0,"left":0,"w":390,"h":844}, sheet 796px, 9 rows fully visible
+PASS  [R1-UI] phone: View All opens a compact alphabetical list of all 30 compounds (no product cards or images)  — 30 rows
+PASS  [R1-UI] phone: each row shows the compound's strengths and prices  — 5-Amino-1MQ50mg $115.00
+PASS  [R1-UI] phone: the list fits the screen (no horizontal scroll), focus moves to its close button  — 16–374
+PASS  [R1-UI] phone: Escape closes the list
+PASS  [R1-UI] phone: choosing a compound in the list goes to /register
+PASS  [R1-UI] field size: the signed-out box has the signed-in box's width, height and 13px font  — out {"w":204,"h":42,"font":"13px","header":87} in {"w":204,"h":42,"font":"13px","placeholder":"Search name or CAS #","publicBox":0,"header":87}
+PASS  [R1-UI] header height is the same signed out and signed in (no extra text below the header)  — 87/87
+PASS  [R1-UI] signed-in search unchanged: its own box and placeholder, no public box
+PASS  [R1-UI] desktop: the search slot is 12.75rem (204px)  — {"slot":204}
+PASS  [R1-UI] header at 1280px: same height as before (87px), no horizontal scroll  — {"header":87,"overflow":false}
+PASS  [R1-UI] header at 1366px: same height as before (87px), no horizontal scroll  — {"header":87,"overflow":false}
+PASS  [R1-UI] desktop: GLOW page shows the Blend Composition section in order, inside the screen  — {"rows":["GHK-Cu=50mg","BPC-157=10mg","TB-4 (Full Length)=10mg","Total per vial=70mg"],"left":828.5,"right":1250.5,"heroImg":true}
+PASS  [R1-UI] desktop: the hero vial image is still rendered from GLOW's stored image  — stored image set
+PASS  [R1-UI] desktop: WOLVERINE page shows BPC-157 10mg, TB-4 (Full Length) 10mg, total 20mg; strength "10mg / 10mg" unchanged  — {"rows":["BPC-157=10mg","TB-4 (Full Length)=10mg","Total per vial=20mg"],"strengthChip":true,"right":1250.5}
+PASS  [R1-UI] phone: GLOW page shows the Blend Composition section in order, inside the screen  — {"rows":["GHK-Cu=50mg","BPC-157=10mg","TB-4 (Full Length)=10mg","Total per vial=70mg"],"left":49,"right":341,"heroImg":true}
+PASS  [R1-UI] phone: the hero vial image is still rendered from GLOW's stored image  — stored image set
+PASS  [R1-UI] phone: WOLVERINE page shows BPC-157 10mg, TB-4 (Full Length) 10mg, total 20mg; strength "10mg / 10mg" unchanged  — {"rows":["BPC-157=10mg","TB-4 (Full Length)=10mg","Total per vial=20mg"],"strengthChip":true,"right":341}
+PASS  [R1-UI] Blends tab: lists every blend strength with its composition  — {"slug":"glow-blend","flagged":"0","comp":"GHK-Cu 50mg · BPC-157 10mg · TB-4 (Full Length) 10mg = 70mg"}
+PASS  [R1-UI] Blends tab: WOLVERINE shows its composition; only the hidden Semax/Selank says 'Needs composition'  — 5 blend strengths · 1 needs a composition
+PASS  [R1-UI] editor: KLOW's ingredients load in order with their permanent ids  — ghk-cu:50,bpc-157:10,tb-4:10,kpv:10
+PASS  [R1-UI] editor: a mismatched total is caught before saving (clear message, Save disabled)  — {"err":"The ingredients add up to 85mg, but the declared total is 80mg. They must match.","disabled":true,"sum":"Ingredients: 85mg of 80mg declared"}
+PASS  [R1-UI] editor: reorder (KPV up one) and save → stored in the new order  — ghk-cu,bpc-157,kpv,tb-4
+PASS  [R1-UI] KLOW restored to the owner's order after the UI test
+
+[R1-UI] 58 passed, 0 failed (58 checks)

@@ -1,0 +1,24 @@
+PASS  [P1-MIG] precondition: without coa_records.strength_id the migration stops and changes nothing
+PASS  [P1-MIG] dry run writes nothing (no new column)
+PASS  [P1-MIG] dry run plans exactly: agreeing lot linked, conflicting lot flagged, no-strength lot left NULL
+PASS  [P1-MIG] a failing statement mid-migration leaves NOTHING behind (one transaction)
+PASS  [P1-MIG] apply: checks passed (no fingerprint changed)
+PASS  [P1-MIG] apply: every new column exists
+PASS  [P1-MIG] backfill: the lot whose records agree is linked to that strength
+PASS  [P1-MIG] backfill: the conflicting lot is NOT linked and is flagged for review
+PASS  [P1-MIG] backfill: a lot without a permanent strength stays NULL, unflagged
+PASS  [P1-MIG] every pre-existing record value is unchanged (incl. the published, link-confirmed one)
+PASS  [P1-MIG] no record value invented: every new record column is NULL (no confirmation bound retroactively)
+PASS  [P1-MIG] no color or effective date invented
+PASS  [P1-MIG] a correction pending before the migration keeps every value and gains NO approval (it must be approved like any other)
+PASS  [P1-MIG] protected inventory objects untouched (inventory lots, lot alerts, orders, vc_lot_update)
+PASS  [P1-MIG] constraint: a swatch must be #rrggbb  — new row for relation "coa_lots" violates check constraint "coa_lots_cap_swatch_check"
+PASS  [P1-MIG] constraint: a color name needs its swatch  — new row for relation "coa_lots" violates check constraint "coa_lots_cap_pair_check"
+PASS  [P1-MIG] constraint: entry_kind is one of new_lot / historical_lot / retest  — new row for relation "coa_records" violates check constraint "coa_records_entry_kind_check"
+PASS  [P1-MIG] re-running apply is a no-op (checks pass, nothing changes)
+PASS  [P1-MIG] rollback REFUSES while Phase 1 data is recorded (cap color), and keeps it
+PASS  [P1-MIG] rollback with no Phase 1 data removes the columns and leaves every pre-existing value
+PASS  [P1-MIG] rollback clears only the review flags the migration set
+PASS  [P1-MIG] re-apply after rollback: checks passed
+
+[P1-MIG] 22 passed, 0 failed (22 checks)

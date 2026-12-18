@@ -9,6 +9,17 @@ import pg from "pg";
 import puppeteer from "puppeteer-core";
 
 const BASE = "http://localhost:3300";
+// Owner Decision 5 (2026-12-18): the Coming Soon fixture date is generated, not fixed. It is computed ONCE per run as
+// the business's "today" (US Central, the app's BUSINESS_TIME_ZONE in src/lib/products/estimated-availability.ts)
+// plus 365 days, as a plain "YYYY-MM-DD" calendar date, and printed the way the app prints it (formatDateOnly: the
+// date at UTC midnight, formatted in UTC). It is always in the future, so the "date shown" assertions stay unchanged.
+const FUTURE_DATE = (() => {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const [y, m, d] = today.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + 365)).toISOString().slice(0, 10);
+})();
+const FUTURE_LABEL = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" }).format(new Date(`${FUTURE_DATE}T00:00:00Z`));
+const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const EDGE = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const here = path.dirname(new URL(import.meta.url).pathname).replace(/^\/([A-Z]:)/, "$1");
 const profile = path.join(here, "edge-profile-v2");
@@ -239,7 +250,7 @@ const kpv = (await q("SELECT id FROM product_strengths WHERE sku = 'KPV-10MG'"))
 const before = (await q("SELECT availability_status, estimated_available_on FROM product_strengths WHERE id = $1", [kpv.id]))[0];
 try {
   for (const [label, viewport] of [["desktop", { width: 1366, height: 860 }], ["phone", { width: 390, height: 844, isMobile: true, hasTouch: true }]]) {
-    for (const date of ["2026-12-15", null]) {
+    for (const date of [FUTURE_DATE, null]) {
       await q("UPDATE product_strengths SET availability_status = 'coming_soon', estimated_available_on = $2 WHERE id = $1", [kpv.id, date]);
       const { ctx, page } = await open(viewport, `demo-customer~s~${Date.now()}`);
       await page.goto(`${BASE}/shop/kpv`, { waitUntil: "networkidle0" });
@@ -254,7 +265,7 @@ try {
       const tag = `${label}, ${date ? "with" : "without"} a date`;
       check(`Coming Soon (${tag}): no border; no tint (Package 3); gold-ink text; dot kept`, b.borders.slice(0, 4).every((w) => w === "0px") && b.tint === "rgba(0, 0, 0, 0)" && b.color === "#82673b" && b.dot && b.text === "Coming Soon", JSON.stringify(b.borders));
       check(`Coming Soon (${tag}): text ≥ 4.5:1 on its tint`, b.c.ratio >= 4.5, `${b.c.fg} on ${b.c.bg} → ${b.c.ratio}:1`);
-      check(`Coming Soon (${tag}): ${date ? "estimated date shown from the strength record" : "no date invented"}`, date ? /Estimated availability: December 15, 2026/.test(b.date ?? "") : b.date === null, b.date ?? "none");
+      check(`Coming Soon (${tag}): ${date ? "estimated date shown from the strength record" : "no date invented"}`, date ? new RegExp(`Estimated availability: ${reEsc(FUTURE_LABEL)}`).test(b.date ?? "") : b.date === null, b.date ?? "none");
       check(`Coming Soon (${tag}): the larger disabled Coming Soon button is unchanged`, b.button?.text.toUpperCase() === "COMING SOON" && b.button.disabled, JSON.stringify(b.button));
       if (label === "desktop" && date) measure(`Coming Soon badge text (--gold-ink on the gold 10% tint over the panel): ${b.c.fg} on ${b.c.bg} → ${b.c.ratio}:1`);
       await page.evaluate(() => document.querySelector("[data-status-badge]").scrollIntoView({ block: "center" }));

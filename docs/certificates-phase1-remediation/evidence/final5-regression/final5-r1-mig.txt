@@ -1,0 +1,46 @@
+PASS  [R1-MIG] dry run writes nothing
+PASS  [R1-MIG] dry run lists GLOW in the owner's order: GHK-Cu 50, BPC-157 10, TB-4 10 = 70 mg
+PASS  [R1-MIG] dry run lists KLOW: GHK-Cu 50, BPC-157 10, TB-4 10, KPV 10 = 80 mg
+PASS  [R1-MIG] dry run lists CJC/Ipamorelin: CJC-1295 No DAC (hidden, text only) 5 + Ipamorelin 5 = 10 mg
+PASS  [R1-MIG] dry run: TB-500 is never an ingredient
+PASS  [R1-MIG] dry run: TB-4 alternate name planned (before null, after ["TB-4"])
+PASS  [R1-MIG] dry run: no edited policies here → nothing written for them
+PASS  [R1-MIG] dry run lists WOLVERINE: BPC-157 10 + TB-4 10 = 20 mg, matching its strength label 10mg / 10mg
+PASS  [R1-MIG] dry run: the old name kept as an alternate name (before null, after ["CJC-1295 without DAC"])
+PASS  [R1-MIG] dry run: CJC-1295 No DAC rename planned, hidden status kept
+PASS  [R1-MIG] dry run: only Semax/Selank (hidden) left flagged for completion
+PASS  [R1-MIG] dry run: no edited About content here → nothing written for it
+PASS  [R1-MIG] STOPS if the CJC product isn't named exactly 'CJC-1295 without DAC' (re-confirm, never guess)
+PASS  [R1-MIG] STOPS when a required blend has no single active strength (nothing executed)
+PASS  [R1-MIG] guard: a product changed mid-migration → the migration fails  — In-transaction guard over: products, product_strengths, strength_inventory, inventory_lots, inventory_allocations, inventory_movements, orders, order_events, coa_records, coa_lots, coa_files, legacy_i
+PASS  [R1-MIG] guard: nothing applied (no blend tables; products, strengths, stock unchanged)
+PASS  [R1-MIG] dry run with an edited policies copy shows BEFORE / AFTER for both passages
+PASS  [R1-MIG] an edited copy WITHOUT the old privacy passage is left as is (reported, not guessed)
+PASS  [R1-MIG] apply with the edited copy: all three passages replaced, the rest of every paragraph and section unchanged
+PASS  [R1-MIG] dry run with an edited About copy shows BEFORE / AFTER for the one sentence
+PASS  [R1-MIG] apply with the edited About copy: only that sentence replaced; headline, other paragraphs and fields unchanged
+PASS  [R1-MIG] clean apply: checks pass
+PASS  [R1-MIG] clean apply: products (except tb-4's alternate names and cjc-1295-no-dac's name), strengths, prices, SKUs, stock, lots, movements, orders, certificates, site content byte-identical
+PASS  [R1-MIG] GLOW stored on its own strength: ghk-cu 50, bpc-157 10, tb-4 10 (positions 0–2), total 70  — ghk-cu:50@0,bpc-157:10@1,tb-4:10@2
+PASS  [R1-MIG] KLOW stored: ghk-cu 50, bpc-157 10, tb-4 10, kpv 10, total 80  — ghk-cu:50@0,bpc-157:10@1,tb-4:10@2,kpv:10@3
+PASS  [R1-MIG] CJC/Ipamorelin stored: cjc-1295-no-dac 5, ipamorelin 5, total 10
+PASS  [R1-MIG] GLOW and KLOW reference TB-4 (tb-4), never TB-500
+PASS  [R1-MIG] WOLVERINE stored on its own strength: bpc-157 10, tb-4 10, total 20 (= its label's 10mg / 10mg)  — bpc-157:10@0,tb-4:10@1
+PASS  [R1-MIG] four blends have compositions; Semax/Selank (hidden) left for the administrator
+PASS  [R1-MIG] CJC-1295 No DAC renamed to 'CJC-1295 (No DAC)', still hidden, old name kept as its only alternate name  — {"name":"CJC-1295 (No DAC)","active":false,"alternate_names":"[\"CJC-1295 without DAC\"]"}
+PASS  [R1-MIG] TB-4: alternate name added, name untouched ('TB-4 (Full Length)'); TB-500 untouched and still hidden
+PASS  [R1-MIG] re-running does nothing
+PASS  [R1-MIG] database refuses ingredients that don't add up to the declared total  — Blend composition: ingredients add up to 60.000 mg, but the declared total is 70.000 mg.
+PASS  [R1-MIG] database refuses the same compound twice  — duplicate key value violates unique constraint "blend_components_unique_compound"
+PASS  [R1-MIG] database refuses a zero amount  — new row for relation "blend_components" violates check constraint "blend_components_amount_mg_check"
+PASS  [R1-MIG] database refuses a negative declared total  — new row for relation "blend_compositions" violates check constraint "blend_compositions_declared_total_mg_check"
+PASS  [R1-MIG] database refuses a blend listing itself  — Blend composition: a blend can't list itself as an ingredient.
+PASS  [R1-MIG] database refuses a composition naming the wrong blend product  — Blend composition: strength 43a9f294-6e41-47f6-8236-3da82b3ded1f belongs to semax-selank-blend, not glow-blend.
+PASS  [R1-MIG] database refuses a gap in the positions  — Blend composition: ingredient positions must run 0 to 2 without gaps.
+PASS  [R1-MIG] database refuses a composition with no ingredients  — Blend composition: a composition needs at least one ingredient.
+PASS  [R1-MIG] database refuses an ingredient that isn't a catalog product  — insert or update on table "blend_components" violates foreign key constraint "blend_components_component_slug_fkey"
+PASS  [R1-MIG] database refuses deleting a product used as an ingredient  — update or delete on table "products" violates RESTRICT setting of foreign key constraint "blend_components_component_slu
+PASS  [R1-MIG] a valid reorder in one transaction is accepted (positions judged at commit)
+PASS  [R1-MIG] after every refused write: compositions, products, stock and movements as applied  — ghk-cu:50@0,bpc-157:10@1,tb-4:10@2
+
+[R1-MIG] 44 passed, 0 failed (44 checks)

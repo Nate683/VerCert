@@ -1,0 +1,19 @@
+database host: db.demo.invalid
+
+BEFORE
+  strength_id column present: no
+  coa_records: 0 total (0 test, 0 deleted), 0 approved, 0 public, 0 published (not test, not deleted)
+  fingerprints: records(excl. strength_id) d41d8cd98f00b204e9800998ecf8427e | strengths c6f24db141c30f5bef84319117ca4c57 | files d41d8cd98f00b204e9800998ecf8427e | audit d41d8cd98f00b204e9800998ecf8427e | lots d41d8cd98f00b204e9800998ecf8427e | revisions d41d8cd98f00b204e9800998ecf8427e | alerts d41d8cd98f00b204e9800998ecf8427e
+
+Plan:
+  1. ALTER TABLE coa_records ADD COLUMN strength_id TEXT REFERENCES product_strengths(id) ON DELETE RESTRICT  (nullable, no default)
+  2. CREATE INDEX IF NOT EXISTS coa_records_strength ON coa_records (strength_id) WHERE strength_id IS NOT NULL
+  3. backfill: 0 record(s) get strength_id from an exact product + strength-name match; 0 left NULL (listed above); 0 already set
+  Existing values overwritten: NONE (only strength_id IS NULL rows, only the new column). Records published/approved/unhidden: NONE.
+
+AFTER
+  strength_id column present: yes
+  coa_records: 0 total (0 test, 0 deleted), 0 approved, 0 public, 0 published (not test, not deleted)
+  fingerprints: records(excl. strength_id) d41d8cd98f00b204e9800998ecf8427e | strengths c6f24db141c30f5bef84319117ca4c57 | files d41d8cd98f00b204e9800998ecf8427e | audit d41d8cd98f00b204e9800998ecf8427e | lots d41d8cd98f00b204e9800998ecf8427e | revisions d41d8cd98f00b204e9800998ecf8427e | alerts d41d8cd98f00b204e9800998ecf8427e
+
+Checks passed: every other column of every record, strengths, files, audit, lots, revisions and alerts unchanged; 0 backfilled; 0 left NULL.

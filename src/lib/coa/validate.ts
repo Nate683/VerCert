@@ -1,4 +1,5 @@
 import { criteriaFor, evaluateCriteria, type CriterionCheck } from "./criteria";
+import { compareStrength } from "./strength";
 import { checkVerificationUrl } from "./verification-url";
 import { lotOrderingAt, type AcceptanceCriteria, type AcknowledgedWarning, type CoaLot, type CoaRecord, type IdentityResolution, type Laboratory } from "./types";
 
@@ -16,6 +17,21 @@ import { lotOrderingAt, type AcceptanceCriteria, type AcknowledgedWarning, type 
 // - warning:  information only.
 //
 // Nothing here reads inventory, stock, availability or catalog lot lists (Phase 1, owner decision 4).
+
+// The extraction report's "missing" labels (lib/coa/extract.ts FIELD_LABELS) → whether the record now holds the value.
+const MISSING_FILLED: Record<string, (r: CoaRecord) => boolean> = {
+  compound: (r) => Boolean(r.compoundName),
+  strength: (r) => Boolean(r.strengthId || r.sizeLabel),
+  "lot / batch number": (r) => Boolean(r.lotNumber),
+  "laboratory report number": (r) => Boolean(r.labReportId),
+  laboratory: (r) => Boolean(r.laboratoryId || r.laboratoryName),
+  "test date": (r) => Boolean(r.testedOn),
+  "issue date": (r) => Boolean(r.issuedOn),
+  "purity result": (r) => Boolean(r.purityResult || r.purityData?.measurements.length || r.purityData?.notPerformed),
+  "quantity result": (r) => Boolean(r.quantityResult || r.quantityMg !== null && r.quantityMg !== undefined || r.quantityData?.measurements.length || r.quantityData?.notPerformed),
+  appearance: (r) => Boolean(r.appearance),
+  "verification link": (r) => Boolean(r.verificationUrl),
+};
 
 export type IssueLevel = "error" | "advisory" | "warning";
 export type Issue = { level: IssueLevel; code: string; message: string };
@@ -149,10 +165,26 @@ export function validateRecord(
         identity("identity_compound", `The certificate names "${printedCompound}", which doesn't match ${p.name}${p.alternateNames.length ? ` (${p.alternateNames.join(", ")})` : ""}.`);
       }
     }
-    const printedStrength = record.extraction?.found.strength?.value;
+    // Strength (Remediation final corrections, Section 3). Compared BY VALUE (strength.ts), and NEVER resolvable by
+    // association: a strength the laboratory document prints that differs from the chosen catalog strength blocks
+    // approval and publication until the right strength is chosen. The only legitimate resolution is an extraction
+    // correction — the administrator gives the strength the PDF really prints, which the server verified IS printed in
+    // the stored PDF (admin.ts resolve_identity) — and that corrected value is then compared here like any other.
+    const extracted = record.extraction?.found.strength?.value ?? null;
+    const correction = (record.identityResolutions ?? []).find((r) => r.code === "identity_strength" && r.resolution === "extraction_incorrect" && r.correctedValue);
+    const printedStrength = correction?.correctedValue ?? extracted;
     const label = strength?.label ?? record.sizeLabel;
-    if (printedStrength && label && norm(printedStrength) !== norm(label)) {
-      identity("identity_strength", `The certificate states strength "${printedStrength}", but the record is for ${label}.`);
+    if (printedStrength && label) {
+      const cmp = compareStrength(printedStrength, label);
+      const source = correction ? `strength "${printedStrength}" (corrected from the extracted "${extracted}" by ${correction.by})` : `strength "${printedStrength}"`;
+      if (cmp === "conflict") {
+        err("identity_strength", `The certificate states ${source}, but the record is for ${label}. A strength the laboratory document prints can't be overridden: choose the matching strength — or, only if the extraction read the wrong line, correct it to the strength the PDF prints.`);
+      } else if (cmp === "unreadable") {
+        err("identity_strength", `The certificate's ${source} can't be compared with ${label}. If the extraction read the wrong line, correct it to the strength the PDF prints; otherwise choose the matching strength.`);
+      } else {
+        if (correction) warn("resolved_identity_strength", `Extraction corrected by ${correction.by}: the PDF prints strength "${correction.correctedValue}" (the extracted candidate "${extracted}" was the wrong line). Note: ${correction.note}`);
+        if (cmp === "blend_total") warn("strength_printed_total", `The certificate prints the blend's total "${printedStrength}", which equals ${label}. Component labeled quantities come from the catalog's blend composition — never divided from the printed total.`);
+      }
     }
     if (p.active === false) warn("product_hidden", `${p.name} is hidden from the storefront. A published certificate stays searchable regardless.`);
   }
@@ -236,7 +268,14 @@ export function validateRecord(
 
   // Extraction findings the administrator should see.
   for (const r of record.extraction?.rejected ?? []) warn("extraction_rejected", `Extraction proposed ${r.field} "${r.value}" but it was discarded: ${r.reason}`);
-  if (record.extraction && record.extraction.missing.length) warn("extraction_missing", `Not found in the PDF (left empty): ${record.extraction.missing.join(", ")}.`);
+  // Remediation: only for fields that are STILL empty — a value entered or corrected since extraction is no longer
+  // "left empty" (the stale message contradicted the criteria panel). The wording says "not located by extraction",
+  // never that the laboratory did not report it.
+  const stillEmpty = (record.extraction?.missing ?? []).filter((label) => {
+    const filled = MISSING_FILLED[label];
+    return filled ? !filled(record) : true;
+  });
+  if (stillEmpty.length) warn("extraction_missing", `Not located by extraction (still empty — check the PDF): ${stillEmpty.join(", ")}.`);
   for (const d of record.extraction?.discrepancies ?? []) {
     advise(`extraction_discrepancy_${d.field}`, `Re-extraction reads ${d.field} as "${d.extracted}" (PDF: "${d.source}"), but the value entered by hand is "${d.current ?? "—"}". Keep it or accept the extracted value.`);
   }

@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AcceptanceCriteria, CoaLot, CoaRecord, CoaRevision, InventoryAlert, Laboratory, LotColor, TestResult, TestStatus } from "@/lib/coa/types";
-import { ENTRY_KIND_LABELS, KNOWN_TESTS, TEST_STATUSES, TEST_STATUS_LABELS } from "@/lib/coa/types";
+import type { AcceptanceCriteria, CoaLot, CoaRecord, CoaRevision, InventoryAlert, Laboratory, LotColor, PurityData, QuantityData, TestDefinition, TestResult } from "@/lib/coa/types";
+import { ENTRY_KIND_LABELS, TEST_STATUS_LABELS } from "@/lib/coa/types";
+import { FindingsEditor, MeasurementsEditor, TestLibrarySettings } from "./CertificateStructured";
 import type { Issue, ProductInfo } from "@/lib/coa/validate";
 import type { CriterionCheck } from "@/lib/coa/criteria";
 import type { RecordPreview } from "@/lib/coa/contract";
@@ -38,12 +39,13 @@ type AdminRecord = CoaRecord & {
   file: { fileName: string; sizeBytes: number; pageCount: number | null; sha256: string } | null;
 };
 type AuditEntry = { id: string; action: string; actor: string; at: string; details: unknown };
-type Overview = { records: AdminRecord[]; products: ProductInfo[]; labs: Laboratory[]; criteria: AcceptanceCriteria[]; lots: CoaLot[]; alerts: InventoryAlert[]; serverToday: string };
+type Overview = { records: AdminRecord[]; products: ProductInfo[]; labs: Laboratory[]; criteria: AcceptanceCriteria[]; lots: CoaLot[]; alerts: InventoryAlert[]; serverToday: string; library: TestDefinition[] };
 type Conflict = { kind: "duplicate_pdf" | "same_report" | "existing_lot"; recordId: string; lotNumber: string | null; labReportId: string | null; productSlug: string | null; sizeLabel: string | null; published: boolean; deleted: boolean };
 type Mode = "new_lot" | "replace" | "historical_lot" | "retest";
 
 const LABEL = "text-[10px] uppercase tracking-[0.1em] text-white/40";
 const BUTTON = "border border-white/20 px-2.5 py-1 text-[10px] uppercase tracking-[0.1em] text-white/70 hover:border-[var(--x-muted)] hover:text-[var(--x-text)] disabled:opacity-30";
+const FIELD_LABEL = "text-[10px] uppercase tracking-[0.08em] text-white/45"; // persistent field labels (same as CertificateStructured)
 const PRIMARY = "border border-[var(--x-muted)] bg-[var(--x-raised)] px-4 py-2 text-xs uppercase tracking-[0.12em] text-[var(--x-text)] hover:border-[var(--x-text)] disabled:opacity-30";
 const DANGER = "border border-[var(--x-negative)]/60 px-4 py-2 text-xs uppercase tracking-[0.12em] text-[var(--x-negative)] hover:bg-[var(--x-negative)]/10 disabled:opacity-30";
 
@@ -58,7 +60,7 @@ const MODES: { mode: Mode; label: string; help: string }[] = [
 const FIELD_LABELS: Record<string, string> = {
   labReportId: "Laboratory report number", verificationUrl: "Laboratory verification link", testedOn: "Date tested", issuedOn: "Date issued",
   purityResult: "Purity (as printed)", purityPercent: "Purity figure", quantityResult: "Measured quantity (as printed)", quantityMg: "Quantity figure (mg)",
-  appearance: "Appearance", testResults: "Laboratory findings",
+  appearance: "Appearance", testResults: "Laboratory findings", purityData: "Purity results", quantityData: "Measured quantity results",
 };
 
 function when(iso: string | null) {
@@ -476,13 +478,26 @@ type Form = {
   lotNumber: string; productSlug: string; strengthId: string; laboratoryId: string; labReportId: string; testedOn: string; issuedOn: string;
   purityResult: string; purityPercent: string; quantityResult: string; quantityMg: string; appearance: string; verificationUrl: string;
   testResults: TestResult[];
+  purityData: PurityData | null;
+  quantityData: QuantityData | null;
 };
 const toForm = (r: CoaRecord): Form => ({
   lotNumber: r.lotNumber ?? "", productSlug: r.productSlug ?? "", strengthId: r.strengthId ?? "", laboratoryId: r.laboratoryId ?? "", labReportId: r.labReportId ?? "",
   testedOn: r.testedOn ?? "", issuedOn: r.issuedOn ?? "", purityResult: r.purityResult ?? "", purityPercent: r.purityPercent?.toString() ?? "",
   quantityResult: r.quantityResult ?? "", quantityMg: r.quantityMg?.toString() ?? "", appearance: r.appearance ?? "", verificationUrl: r.verificationUrl ?? "",
-  testResults: r.testResults,
+  testResults: r.testResults, purityData: r.purityData ?? null, quantityData: r.quantityData ?? null,
 });
+// The single "as printed" input edits the structured data only while it holds at most one plain measurement (no
+// component, no sample); otherwise the structured editor below is the only way to change it.
+const singleMode = (d: PurityData | QuantityData | null) => !d || (d.measurements.length <= 1 && d.measurements.every((m) => !m.componentKey && !m.sample) && !((d as QuantityData).components?.length > 1));
+function withSingle<T extends PurityData | QuantityData>(d: T | null, kind: "purity" | "quantity", printed: string): T | null {
+  if (!d) return d; // a record from before the remediation: the legacy single value only
+  const m = d.measurements[0];
+  const ms = printed.trim()
+    ? [m ? { ...m, printed } : { id: `${kind}-1`, componentKey: null, sample: null, position: 1, printed, method: null, page: null, source: null, origin: "manual" as const }]
+    : [];
+  return { ...d, measurements: ms };
+}
 
 function IssueList({ issues, acknowledged }: { issues: Issue[]; acknowledged: { code: string; message: string }[] }) {
   const errors = issues.filter((i) => i.level === "error");
@@ -521,9 +536,9 @@ function IssueList({ issues, acknowledged }: { issues: Issue[]; acknowledged: { 
 }
 
 // A genuine identity conflict (printed compound / strength / lot vs the record) is resolved, not acknowledged.
-function IdentityResolver({ issues, busy, onResolve }: { issues: Issue[]; busy: boolean; onResolve: (code: string, resolution: string, note: string) => Promise<boolean> }) {
+function IdentityResolver({ issues, busy, onResolve }: { issues: Issue[]; busy: boolean; onResolve: (code: string, resolution: string, note: string, correctedValue?: string) => Promise<boolean> }) {
   const open = issues.filter((i) => i.level === "error" && i.code.startsWith("identity_"));
-  const [res, setRes] = useState<Record<string, { resolution: string; note: string }>>({});
+  const [res, setRes] = useState<Record<string, { resolution: string; note: string; corrected?: string }>>({});
   if (!open.length) return null;
   return (
     <div className="mt-4 border border-red-500/40 p-4 text-xs" data-identity-findings>
@@ -531,16 +546,48 @@ function IdentityResolver({ issues, busy, onResolve }: { issues: Issue[]; busy: 
       <p className="mt-1 text-white/55">If the extracted value is wrong, correct the record or mark the extraction candidate incorrect. If the laboratory document genuinely uses another identifier (e.g. the supplier&apos;s lot number), record the documented association. A real mismatch must be fixed, not acknowledged.</p>
       {open.map((i) => {
         const v = res[i.code] ?? { resolution: "extraction_incorrect", note: "" };
+        // Strength (Remediation final corrections): never resolved by association. Choose the matching strength — or,
+        // only when the extraction read the wrong line, give the strength the PDF prints (the server checks it is printed
+        // in the PDF and matches the chosen strength).
+        if (i.code === "identity_strength") {
+          const corrected = v.corrected ?? "";
+          return (
+            <div key={i.code} className="mt-3 border-t border-white/10 pt-3" data-identity-code={i.code}>
+              <p className="text-red-300">{i.message}</p>
+              <p className="mt-1 text-white/55" data-strength-conflict-help>A strength printed on the laboratory document can&apos;t be overridden. Choose the strength above that matches the document. Only if the extraction took the wrong line, enter the strength exactly as the PDF prints it.</p>
+              {/* Owner Decision 4: every instruction is visible text with a persistent label — never only a placeholder,
+                  which disappears once typing starts and is clipped in narrow fields. */}
+              <div className="mt-2 grid gap-3 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] sm:items-end">
+                <label className="flex min-w-0 flex-col gap-1">
+                  <span className={FIELD_LABEL} data-field-label>Strength exactly as printed on the PDF</span>
+                  <input value={corrected} onChange={(e) => setRes({ ...res, [i.code]: { ...v, corrected: e.target.value } })} placeholder="e.g. 5mg / 5mg" className="input-field" aria-label="Strength as printed on the PDF" />
+                </label>
+                <label className="flex min-w-0 flex-col gap-1">
+                  <span className={FIELD_LABEL} data-field-label>Which line the extraction took instead (required)</span>
+                  <input value={v.note} onChange={(e) => setRes({ ...res, [i.code]: { ...v, note: e.target.value } })} placeholder="e.g. the Amount line on page 1" className="input-field" aria-label={`Resolution note for ${i.code}`} />
+                </label>
+                <button type="button" disabled={busy || v.note.trim().length < 3 || !corrected.trim()} onClick={() => onResolve(i.code, "extraction_incorrect", v.note, corrected.trim())} className={`${BUTTON} py-2`} data-correct-strength>Correct the extracted strength</button>
+              </div>
+              <p className="mt-2 text-white/45" data-strength-correction-rule>The server accepts the correction only if that strength is printed in the PDF and matches the strength chosen above.</p>
+            </div>
+          );
+        }
         return (
           <div key={i.code} className="mt-3 border-t border-white/10 pt-3" data-identity-code={i.code}>
             <p className="text-red-300">{i.message}</p>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <select value={v.resolution} onChange={(e) => setRes({ ...res, [i.code]: { ...v, resolution: e.target.value } })} className="input-field max-w-xs" aria-label={`Resolution for ${i.code}`}>
-                <option value="extraction_incorrect">The extraction candidate is incorrect</option>
-                <option value="documented_association">Documented association (another genuine identifier)</option>
-              </select>
-              <input value={v.note} onChange={(e) => setRes({ ...res, [i.code]: { ...v, note: e.target.value } })} placeholder="What the document shows" className="input-field max-w-md" aria-label={`Resolution note for ${i.code}`} />
-              <button type="button" disabled={busy || v.note.trim().length < 3} onClick={() => onResolve(i.code, v.resolution, v.note)} className={BUTTON}>Resolve</button>
+            <div className="mt-2 grid gap-3 sm:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_auto] sm:items-end">
+              <label className="flex min-w-0 flex-col gap-1">
+                <span className={FIELD_LABEL} data-field-label>Resolution</span>
+                <select value={v.resolution} onChange={(e) => setRes({ ...res, [i.code]: { ...v, resolution: e.target.value } })} className="input-field" aria-label={`Resolution for ${i.code}`}>
+                  <option value="extraction_incorrect">The extraction candidate is incorrect</option>
+                  <option value="documented_association">Documented association (another genuine identifier)</option>
+                </select>
+              </label>
+              <label className="flex min-w-0 flex-col gap-1">
+                <span className={FIELD_LABEL} data-field-label>What the document shows (required)</span>
+                <input value={v.note} onChange={(e) => setRes({ ...res, [i.code]: { ...v, note: e.target.value } })} className="input-field" aria-label={`Resolution note for ${i.code}`} />
+              </label>
+              <button type="button" disabled={busy || v.note.trim().length < 3} onClick={() => onResolve(i.code, v.resolution, v.note)} className={`${BUTTON} py-2`}>Resolve</button>
             </div>
           </div>
         );
@@ -616,6 +663,9 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
         quantityResult: f.quantityResult || null, appearance: f.appearance || null, verificationUrl: f.verificationUrl || null, testResults: f.testResults,
         ...(f.purityPercent !== (record!.purityPercent?.toString() ?? "") ? { purityPercent: f.purityPercent === "" ? null : f.purityPercent } : {}),
         ...(f.quantityMg !== (record!.quantityMg?.toString() ?? "") ? { quantityMg: f.quantityMg === "" ? null : f.quantityMg } : {}),
+        // Structured purity / quantity (Remediation): sent only when changed.
+        ...(JSON.stringify(f.purityData) !== JSON.stringify(record!.purityData ?? null) ? { purityData: f.purityData } : {}),
+        ...(JSON.stringify(f.quantityData) !== JSON.stringify(record!.quantityData ?? null) ? { quantityData: f.quantityData } : {}),
       },
     }, (json) =>
       json.revision
@@ -721,7 +771,7 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
         </div>
       )}
 
-      <IdentityResolver issues={[...record.issues, ...(rev?.issues ?? [])]} busy={busy} onResolve={(code, resolution, note) => send({ action: "resolve_identity", reason: note, payload: { code, resolution } }, "Identity finding resolved (recorded in the audit trail).")} />
+      <IdentityResolver issues={[...record.issues, ...(rev?.issues ?? [])]} busy={busy} onResolve={(code, resolution, note, correctedValue) => send({ action: "resolve_identity", reason: note, payload: { code, resolution, ...(correctedValue ? { correctedValue } : {}) } }, "Identity finding resolved (recorded in the audit trail).")} />
 
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <label className="block">
@@ -760,12 +810,32 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
         <div>{input("testedOn", "Date tested", { type: "date" })}{source("testedOn")}</div>
         <div>{input("issuedOn", "Date issued", { type: "date" })}{source("issuedOn")}</div>
         <div />
-        <div>{input("purityResult", "Purity result (as printed)")}{source("purityResult")}</div>
-        <div>{input("purityPercent", "Purity figure (%) — only if the printed result isn't a single number", { inputMode: "decimal" })}</div>
-        <div />
-        <div>{input("quantityResult", "Measured quantity (as printed — never the label claim)")}{source("quantityResult")}</div>
-        <div>{input("quantityMg", "Quantity figure (mg) — only if the printed result isn't a single number", { inputMode: "decimal" })}</div>
-        <div />
+        {singleMode(form.purityData) ? (
+          <>
+            <div>
+              <label className="block">
+                <span className={LABEL}>Purity result (as printed)</span>
+                <input value={form.purityResult} disabled={locked} onChange={(e) => setForm((f) => (f ? { ...f, purityResult: e.target.value, purityData: withSingle(f.purityData, "purity", e.target.value) } : f))} className="input-field mt-1" aria-label="Purity result (as printed)" />
+              </label>
+              {source("purityResult")}
+            </div>
+            <div>{input("purityPercent", "Purity figure (%) — only if the printed result isn't a single number", { inputMode: "decimal" })}</div>
+            <div />
+          </>
+        ) : <div className="sm:col-span-3 text-[11px] text-white/50" data-purity-summary>Purity (as printed): {record.purityResult ?? "—"} — {form.purityData!.measurements.length} results; edit them below.</div>}
+        {singleMode(form.quantityData) ? (
+          <>
+            <div>
+              <label className="block">
+                <span className={LABEL}>Measured quantity (as printed — never the label claim)</span>
+                <input value={form.quantityResult} disabled={locked} onChange={(e) => setForm((f) => (f ? { ...f, quantityResult: e.target.value, quantityData: withSingle(f.quantityData, "quantity", e.target.value) } : f))} className="input-field mt-1" aria-label="Measured quantity (as printed — never the label claim)" />
+              </label>
+              {source("quantityResult")}
+            </div>
+            <div>{input("quantityMg", "Quantity figure (mg) — only if the printed result isn't a single number", { inputMode: "decimal" })}</div>
+            <div />
+          </>
+        ) : <div className="sm:col-span-3 text-[11px] text-white/50" data-quantity-summary>Measured quantity (as printed): {record.quantityResult ?? "—"} — {form.quantityData!.measurements.length} results; edit them below.</div>}
         <div className="sm:col-span-2" data-lab-link>
           {input("verificationUrl", "Laboratory verification link (exact certificate record)", { type: "url", placeholder: "https://…" })}
           {source("verificationUrl")}
@@ -804,31 +874,10 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
         </div>
       </div>
 
-      {/* Laboratory findings */}
-      <div className="mt-6">
-        <p className={LABEL}>Laboratory findings (as reported on the certificate)</p>
-        <div className="mt-2 space-y-2">
-          {form.testResults.map((t, i) => (
-            <div key={i} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_0.8fr_1fr_0.8fr_160px_auto]" data-test-row={t.key}>
-              <input value={t.name} disabled={locked} onChange={(e) => set("testResults", form.testResults.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} className="input-field" aria-label={`Test ${i + 1} name`} />
-              <input value={t.method ?? ""} disabled={locked} placeholder="Method" onChange={(e) => set("testResults", form.testResults.map((x, j) => (j === i ? { ...x, method: e.target.value || null } : x)))} className="input-field" aria-label={`Test ${i + 1} method`} />
-              <input value={t.result ?? ""} disabled={locked} placeholder="Result as printed" onChange={(e) => set("testResults", form.testResults.map((x, j) => (j === i ? { ...x, result: e.target.value || null, numeric: null, unit: null, qualifier: null } : x)))} className="input-field" aria-label={`Test ${i + 1} result`} />
-              <input value={t.limit ?? ""} disabled={locked} placeholder="Limit as printed" onChange={(e) => set("testResults", form.testResults.map((x, j) => (j === i ? { ...x, limit: e.target.value || null } : x)))} className="input-field" aria-label={`Test ${i + 1} limit`} />
-              <select value={t.status} disabled={locked} onChange={(e) => set("testResults", form.testResults.map((x, j) => (j === i ? { ...x, status: e.target.value as TestStatus } : x)))} className="input-field" aria-label={`Test ${i + 1} laboratory status`}>
-                {TEST_STATUSES.map((s) => <option key={s} value={s}>{TEST_STATUS_LABELS[s]}</option>)}
-              </select>
-              <button type="button" disabled={locked} onClick={() => set("testResults", form.testResults.filter((_, j) => j !== i))} className={BUTTON}>Remove</button>
-              {t.source && <span className="block text-[10px] text-white/35 sm:col-span-6">PDF: &ldquo;{t.source}&rdquo;{t.reportedStatus ? ` · laboratory status printed: “${t.reportedStatus}”` : ""}</span>}
-            </div>
-          ))}
-        </div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {KNOWN_TESTS.filter((k) => !form.testResults.some((t) => t.key === k.key)).map((k) => (
-            <button key={k.key} type="button" disabled={locked} onClick={() => set("testResults", [...form.testResults, { key: k.key, name: k.name, method: null, result: null, status: "requires_review" }])} className={BUTTON}>+ {k.name}</button>
-          ))}
-        </div>
-        <p className="mt-2 text-[11px] text-white/40">The status is the laboratory&apos;s reported status. A blank result is never a pass; &ldquo;Not detected&rdquo; stays &ldquo;Not detected&rdquo;.</p>
-      </div>
+      {/* Purity, measured quantity (every component / sample) and laboratory findings — Remediation */}
+      <MeasurementsEditor kind="purity" data={form.purityData} locked={locked} legacyText={record.purityData ? null : record.purityResult} onChange={(d) => setForm((f) => (f ? { ...f, purityData: d as PurityData, ...(singleMode(d) ? { purityResult: d.measurements[0]?.printed ?? "" } : {}) } : f))} />
+      <MeasurementsEditor kind="quantity" data={form.quantityData} locked={locked} legacyText={record.quantityData ? null : record.quantityResult} onChange={(d) => setForm((f) => (f ? { ...f, quantityData: d as QuantityData, ...(singleMode(d) ? { quantityResult: d.measurements[0]?.printed ?? "" } : {}) } : f))} />
+      <FindingsEditor tests={form.testResults} library={overview.library ?? []} locked={locked} onChange={(t) => set("testResults", t)} />
 
       <LotDetails
         key={`${record.lot?.id ?? "none"}-${record.lot?.metadataUpdatedAt ?? ""}-${record.lot?.effectiveSetAt ?? ""}`}
@@ -890,8 +939,8 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
           <p className={LABEL}>VeriCert acceptance criteria (advisory — not the laboratory&apos;s own status)</p>
           {record.checks.length === 0 ? <p className="mt-2 text-xs text-white/50">No criteria apply to this product, or no product is set.</p> : (
             <ul className="mt-2 space-y-1 text-xs">
-              {record.checks.map((c) => (
-                <li key={c.key} className={c.status === "passed" ? "text-[var(--x-positive)]" : c.status === "failed" ? "text-[var(--x-negative)]" : "text-[var(--x-warning)]"}>
+              {record.checks.map((c, n) => (
+                <li key={`${c.key}-${n}`} data-check={c.key} data-check-status={c.status} className={c.status === "passed" ? "text-[var(--x-positive)]" : c.status === "failed" ? "text-[var(--x-negative)]" : "text-[var(--x-warning)]"}>
                   {TEST_STATUS_LABELS[c.status]} — {c.label}: {c.detail}
                 </li>
               ))}
@@ -911,9 +960,18 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
           <p className={LABEL}>Extraction ({record.extraction?.method ?? "none"}{record.extraction?.model ? `, ${record.extraction.model}` : ""})</p>
           {record.extraction ? (
             <div className="mt-2 space-y-2 text-xs text-white/60" data-extraction>
-              <p>Found in the PDF: {Object.keys(record.extraction.found).join(", ") || "nothing"}.</p>
-              {record.extraction.missing.length > 0 && <p>Not in the PDF, or not read reliably (left empty): {record.extraction.missing.join(", ")}.</p>}
+              <p>Found in the PDF: {Object.keys(record.extraction.found).map((k) => `${k}${record.extraction!.pages?.[k] ? ` (p. ${record.extraction!.pages[k]})` : ""}`).join(", ") || "nothing"}.{record.extraction.pageCount ? ` ${record.extraction.pageCount} page(s) read.` : ""}</p>
+              {/* Only what is STILL empty — a value entered since extraction is no longer "not located". */}
+              {(() => {
+                const still = record.issues.find((i) => i.code === "extraction_missing");
+                return still ? <p data-not-located>{still.message}</p> : null;
+              })()}
+              {(record.extraction.dateCandidates ?? []).length > 0 && (
+                <p data-date-candidates>Dates printed: {record.extraction.dateCandidates!.map((d) => `${d.label} “${d.printed}”${d.page ? ` (p. ${d.page})` : ""} → ${d.date ?? "not read (day/month order unknown)"}${d.note ? ` — ${d.note}` : ""}`).join("; ")}.</p>
+              )}
               {record.extraction.rejected.map((r, n) => <p key={n} className="text-[var(--x-warning)]">Discarded {r.field} &ldquo;{r.value}&rdquo;: {r.reason}.</p>)}
+              {(record.extraction.unrecognized ?? []).map((u, n) => <p key={`u${n}`} className="text-[var(--x-warning)]" data-unrecognized>Results-table row not in the testing library (not recorded): &ldquo;{u.name}&rdquo; {u.result ? `— ${u.result}` : ""}{u.page ? ` (p. ${u.page})` : ""}. Add it as a finding, or add the name in Settings → Testing library.</p>)}
+              {(record.extraction.skippedRemoved ?? []).length > 0 && <p data-skipped-removed>Not re-added (removed by hand earlier): {record.extraction.skippedRemoved!.join(", ")}.</p>}
               {record.extraction.notes.filter((n) => !/not on the certificate/.test(n)).map((note, n) => <p key={n}>{note}</p>)}
               {record.manualFields.length > 0 && <p className="text-white/45">Set by hand (extraction never overwrites): {record.manualFields.join(", ")}.</p>}
             </div>
@@ -924,7 +982,7 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
               {discrepancies.map((d) => (
                 <label key={d.field} className="mt-2 flex items-start gap-2 text-white/70">
                   <input type="checkbox" checked={accept.includes(d.field)} onChange={(e) => setAccept(e.target.checked ? [...accept, d.field] : accept.filter((x) => x !== d.field))} className="mt-0.5 h-4 w-4" aria-label={`Accept extracted ${d.field}`} />
-                  <span>{d.field}: “{d.current ?? "—"}” → <span className="text-white">“{d.extracted}”</span><span className="block text-[10px] text-white/40">PDF: “{d.source}”</span></span>
+                  <span>{d.label ?? FIELD_LABELS[d.field] ?? d.field}: “{d.current ?? "—"}” → <span className="text-white">“{d.extracted}”</span><span className="block text-[10px] text-white/40">PDF{d.page ? ` p. ${d.page}` : ""}: “{d.source}”</span></span>
                 </label>
               ))}
               <button type="button" disabled={busy || !accept.length || dirty} onClick={async () => { if (await send({ action: "accept_extracted", payload: { fields: accept } }, "Extracted values accepted.")) setAccept([]); }} className={`${BUTTON} mt-2`}>Accept selected extracted values</button>
@@ -944,15 +1002,34 @@ function RecordEditor({ id, overview, onClose, onChanged, onDirty }: { id: strin
 
 // --- Laboratories and criteria -------------------------------------------------------------------------------------------
 
+const EMPTY_LAB = { id: "", name: "", hosts: "", note: "", dateOrder: "" as "" | "MDY" | "DMY" };
 type Affected = { published: { id: string; lotNumber: string | null; labReportId: string | null; url: string | null }[]; unpublished: { id: string; lotNumber: string | null; labReportId: string | null; url: string | null }[] };
 
 function Settings({ overview, onChanged }: { overview: Overview; onChanged: () => Promise<void> }) {
-  const [lab, setLab] = useState({ id: "", name: "", hosts: "", note: "" });
-  const [crit, setCrit] = useState({ productSlug: "*", applies: true, minPurity: "99.0", qMin: "100", qMax: "120", tests: "" });
+  const [lab, setLab] = useState(EMPTY_LAB);
+  // Owner policy (Remediation): measured quantity has a minimum only — the maximum is shown only where a value from
+  // before the policy is still stored, to keep or remove.
+  const critOf = (slug: string) => {
+    const c = overview.criteria.find((x) => x.productSlug === slug);
+    return c
+      ? { productSlug: slug, applies: c.applies, minPurity: c.minPurityPercent?.toString() ?? "", qMin: c.quantityMinPercent?.toString() ?? "", qMax: c.quantityMaxPercent?.toString() ?? "", tests: c.requiredTests.join(", ") }
+      : { productSlug: slug, applies: true, minPurity: "99.0", qMin: "100", qMax: "", tests: "" };
+  };
+  const [crit, setCrit] = useState(() => critOf("*"));
+  const storedMax = overview.criteria.find((x) => x.productSlug === crit.productSlug)?.quantityMaxPercent ?? null;
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [affected, setAffected] = useState<Affected | null>(null);
   const [securityReason, setSecurityReason] = useState("");
+  const [library, setLibrary] = useState<{ definitions: TestDefinition[]; customAliases: { aliasKey: string; alias: string; definitionId: string; createdBy: string; createdAt: string }[] } | null>(null);
+  const loadLibrary = useCallback(async () => {
+    const res = await fetch("/api/executive/certificates/settings", { cache: "no-store" });
+    if (res.ok) setLibrary(await res.json());
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-time fetch (same pattern as the panel's load)
+    loadLibrary();
+  }, [loadLibrary]);
 
   async function post(body: object, ok: string): Promise<boolean> {
     setMsg(null); setErr(null);
@@ -962,6 +1039,7 @@ function Settings({ overview, onChanged }: { overview: Overview; onChanged: () =
     setMsg(json.disabled ? `${ok} ${json.disabled} laboratory link(s) disabled for security; their PDFs remain available.` : ok);
     setAffected(null); setSecurityReason("");
     await onChanged();
+    await loadLibrary();
     return true;
   }
   async function del(query: string, ok: string) {
@@ -972,14 +1050,12 @@ function Settings({ overview, onChanged }: { overview: Overview; onChanged: () =
     if (!res.ok) { setErr(json.error ?? "Couldn't remove."); return; }
     setMsg(ok);
     await onChanged();
+    await loadLibrary();
   }
   function loadCriteria(slug: string) {
-    const c = overview.criteria.find((x) => x.productSlug === slug);
-    setCrit(c
-      ? { productSlug: slug, applies: c.applies, minPurity: c.minPurityPercent?.toString() ?? "", qMin: c.quantityMinPercent?.toString() ?? "", qMax: c.quantityMaxPercent?.toString() ?? "", tests: c.requiredTests.join(", ") }
-      : { productSlug: slug, applies: true, minPurity: "99.0", qMin: "100", qMax: "120", tests: "" });
+    setCrit(critOf(slug));
   }
-  const labBody = (extra: object = {}) => ({ kind: "lab", id: lab.id || undefined, name: lab.name, verificationHosts: lab.hosts.split(","), accreditationNote: lab.note, ...extra });
+  const labBody = (extra: object = {}) => ({ kind: "lab", id: lab.id || undefined, name: lab.name, verificationHosts: lab.hosts.split(","), accreditationNote: lab.note, dateOrder: lab.dateOrder || null, ...extra });
 
   return (
     <div className="command-panel p-6">
@@ -993,9 +1069,9 @@ function Settings({ overview, onChanged }: { overview: Overview; onChanged: () =
             {overview.labs.length === 0 && <li className="text-xs text-white/40">None yet.</li>}
             {overview.labs.map((l) => (
               <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-2 border-b border-white/5 pb-2">
-                <span className="text-white">{l.name}<span className="block text-[11px] text-white/45">Verification hosts: {l.verificationHosts.join(", ") || "none"}{l.accreditationNote ? ` · ${l.accreditationNote}` : ""}</span></span>
+                <span className="text-white">{l.name}<span className="block text-[11px] text-white/45">Verification hosts: {l.verificationHosts.join(", ") || "none"}{l.accreditationNote ? ` · ${l.accreditationNote}` : ""} · dates: {l.dateOrder === "MDY" ? "month first" : l.dateOrder === "DMY" ? "day first" : "order not set"}</span></span>
                 <span className="flex gap-2">
-                  <button type="button" onClick={() => { setAffected(null); setLab({ id: l.id, name: l.name, hosts: l.verificationHosts.join(", "), note: l.accreditationNote ?? "" }); }} className={BUTTON}>Edit</button>
+                  <button type="button" onClick={() => { setAffected(null); setLab({ id: l.id, name: l.name, hosts: l.verificationHosts.join(", "), note: l.accreditationNote ?? "", dateOrder: l.dateOrder ?? "" }); }} className={BUTTON}>Edit</button>
                   <button type="button" onClick={() => del(`lab=${l.id}`, "Laboratory removed.")} className={BUTTON}>Remove</button>
                 </span>
               </li>
@@ -1005,9 +1081,14 @@ function Settings({ overview, onChanged }: { overview: Overview; onChanged: () =
             <input value={lab.name} onChange={(e) => setLab({ ...lab, name: e.target.value })} placeholder="Laboratory name" className="input-field" aria-label="Laboratory name" />
             <input value={lab.hosts} onChange={(e) => setLab({ ...lab, hosts: e.target.value })} placeholder="Verification hosts, comma separated (e.g. verify.examplelab.com)" className="input-field" aria-label="Verification hosts" />
             <input value={lab.note} onChange={(e) => setLab({ ...lab, note: e.target.value })} placeholder="Accreditation and its scope, as the laboratory states it (optional)" className="input-field" aria-label="Accreditation note" />
+            <select value={lab.dateOrder} onChange={(e) => setLab({ ...lab, dateOrder: e.target.value as "" | "MDY" | "DMY" })} className="input-field" aria-label="Laboratory date order">
+              <option value="">Numeric dates: order not set (a date like 4/11/2026 is left for you to enter)</option>
+              <option value="MDY">Numeric dates are month first (9/25/2026)</option>
+              <option value="DMY">Numeric dates are day first (25/9/2026)</option>
+            </select>
             <div className="flex gap-2">
-              <button type="button" onClick={async () => { if (await post(labBody(), "Laboratory saved.")) setLab({ id: "", name: "", hosts: "", note: "" }); }} className={BUTTON}>{lab.id ? "Save laboratory" : "Add laboratory"}</button>
-              {lab.id && <button type="button" onClick={() => { setAffected(null); setLab({ id: "", name: "", hosts: "", note: "" }); }} className={BUTTON}>Cancel</button>}
+              <button type="button" onClick={async () => { if (await post(labBody(), "Laboratory saved.")) setLab(EMPTY_LAB); }} className={BUTTON}>{lab.id ? "Save laboratory" : "Add laboratory"}</button>
+              {lab.id && <button type="button" onClick={() => { setAffected(null); setLab(EMPTY_LAB); }} className={BUTTON}>Cancel</button>}
             </div>
             {affected && (
               <div className="border border-[var(--x-negative)]/50 p-3 text-xs text-white/75" data-host-protection>
@@ -1017,7 +1098,7 @@ function Settings({ overview, onChanged }: { overview: Overview; onChanged: () =
                 <p className="mt-2 text-white/60">Keep the host to leave these links working. Only if the domain has become unsafe, withdraw it as a security response: the links are disabled and shown as unavailable; the original PDFs stay available.</p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <input value={securityReason} onChange={(e) => setSecurityReason(e.target.value)} placeholder="Security reason (required)" className="input-field max-w-sm" aria-label="Security reason" />
-                  <button type="button" disabled={securityReason.trim().length < 3} onClick={async () => { if (await post(labBody({ securityReason }), "Laboratory saved.")) setLab({ id: "", name: "", hosts: "", note: "" }); }} className={DANGER}>Withdraw domain for security</button>
+                  <button type="button" disabled={securityReason.trim().length < 3} onClick={async () => { if (await post(labBody({ securityReason }), "Laboratory saved.")) setLab(EMPTY_LAB); }} className={DANGER}>Withdraw domain for security</button>
                 </div>
               </div>
             )}
@@ -1032,7 +1113,7 @@ function Settings({ overview, onChanged }: { overview: Overview; onChanged: () =
                   {c.productSlug === "*" ? "Default" : overview.products.find((p) => p.slug === c.productSlug)?.name ?? c.productSlug}
                 </button>
                 {": "}
-                {c.applies ? `purity ≥ ${c.minPurityPercent ?? "—"}%, quantity ${c.quantityMinPercent ?? "—"}–${c.quantityMaxPercent ?? "—"}% of label${c.requiredTests.length ? `, requires ${c.requiredTests.join(", ")}` : ""}` : "not applicable"}
+                {c.applies ? `purity ≥ ${c.minPurityPercent ?? "—"}%, measured quantity ≥ ${c.quantityMinPercent ?? "—"}% of label (no maximum)${c.quantityMaxPercent !== null ? ` · legacy maximum ${c.quantityMaxPercent}% kept for owner review (flags, never fails)` : ""}${c.requiredTests.length ? `, requires ${c.requiredTests.join(", ")}` : ""}` : "not applicable"}
               </li>
             ))}
           </ul>
@@ -1048,8 +1129,13 @@ function Settings({ overview, onChanged }: { overview: Overview; onChanged: () =
             <input value={crit.minPurity} onChange={(e) => setCrit({ ...crit, minPurity: e.target.value })} placeholder="Min purity %" className="input-field" aria-label="Minimum purity" />
             <span />
             <input value={crit.qMin} onChange={(e) => setCrit({ ...crit, qMin: e.target.value })} placeholder="Quantity min % of label" className="input-field" aria-label="Quantity minimum" />
-            <input value={crit.qMax} onChange={(e) => setCrit({ ...crit, qMax: e.target.value })} placeholder="Quantity max % of label" className="input-field" aria-label="Quantity maximum" />
-            <input value={crit.tests} onChange={(e) => setCrit({ ...crit, tests: e.target.value })} placeholder={`Required tests: ${KNOWN_TESTS.map((k) => k.key).join(", ")}`} className="input-field col-span-2" aria-label="Required tests" />
+            {storedMax !== null ? (
+              <label className="input-field flex items-center gap-2 text-[11px] text-white/60" data-legacy-max>
+                <input type="checkbox" checked={crit.qMax !== ""} onChange={(e) => setCrit({ ...crit, qMax: e.target.checked ? String(storedMax) : "" })} className="h-4 w-4" aria-label="Keep legacy quantity maximum" />
+                Keep legacy maximum {storedMax}% (flags for review only)
+              </label>
+            ) : <span className="self-center text-[11px] text-white/40">No maximum (owner policy)</span>}
+            <input value={crit.tests} onChange={(e) => setCrit({ ...crit, tests: e.target.value })} placeholder="Required tests (testing-library ids, e.g. sterility, endotoxins, heavy_metals)" className="input-field col-span-2" aria-label="Required tests" />
             <div className="col-span-2 flex gap-2">
               <button type="button" onClick={() => post({ kind: "criteria", productSlug: crit.productSlug, applies: crit.applies, minPurityPercent: crit.minPurity, quantityMinPercent: crit.qMin, quantityMaxPercent: crit.qMax, requiredTests: crit.tests.split(",") }, "Criteria saved.")} className={BUTTON}>Save criteria</button>
               {crit.productSlug !== "*" && overview.criteria.some((c) => c.productSlug === crit.productSlug) && (
@@ -1059,6 +1145,7 @@ function Settings({ overview, onChanged }: { overview: Overview; onChanged: () =
           </div>
         </div>
       </div>
+      <TestLibrarySettings library={library} onPost={post} onDelete={del} />
     </div>
   );
 }

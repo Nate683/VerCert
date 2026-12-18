@@ -1,0 +1,171 @@
+PASS  [UNIT] 12 lots: LOT-012 is current
+PASS  [UNIT] 12 lots: historical LOT-011 … LOT-001, newest first
+PASS  [UNIT] a published 13th lot becomes current; LOT-012 becomes the first historical
+PASS  [UNIT] a lot recorded but with no published report (a draft) never becomes current
+PASS  [UNIT] delayed draft: an earlier-entered lot published later stays historical
+PASS  [UNIT] a recent retest of a historical lot never promotes it
+PASS  [UNIT] within a lot the newest testing is the default (first) report
+PASS  [UNIT] equal ordering dates: deterministic (lot number), whatever the input order
+PASS  [UNIT] missing test dates: deterministic report order, no retest label invented
+PASS  [UNIT] historical entry uploaded today sorts by its effective date (between LOT-003 and LOT-002), not as current  — LOT-012,LOT-011,LOT-010,LOT-009,LOT-008,LOT-007,LOT-006,LOT-005,LOT-004,LOT-003,LOT-H,LOT-002,LOT-001
+PASS  [UNIT] historical entry keeps its truthful first-entry time beside the effective ordering date
+PASS  [UNIT] only one published lot: it is current, nothing invented
+PASS  [UNIT] Central date of 2026-12-03 03:00Z is 2026-12-02 (CST, UTC-6)
+PASS  [UNIT] Central midnight in winter is 06:00Z
+PASS  [UNIT] Central midnight in summer is 05:00Z (CDT)
+PASS  [UNIT] window start: 12 calendar months before today's Central date, at Central midnight
+PASS  [UNIT] window start uses the Central date late in the UTC day (2026-12-04 02:00Z is still Dec 3 Central)
+PASS  [UNIT] window start on 29 Feb 2028 clamps to 28 Feb 2027
+PASS  [UNIT] window boundary: exactly at the cutoff is inside; one ms earlier is outside
+PASS  [UNIT] 25 historical lots inside the window: all kept (no count limit)
+PASS  [UNIT] preset color takes its own swatch (client swatch ignored)
+PASS  [UNIT] custom color needs a valid #rrggbb swatch
+PASS  [UNIT] custom color refuses CSS/HTML injection in the swatch
+PASS  [UNIT] custom color refuses markup in the name
+PASS  [UNIT] empty / null color = not recorded (never a default)
+PASS  [UNIT] stored color with an unusable swatch reads as not recorded
+PASS  [UNIT] a complete reviewed record with a confirmed link has no hard requirement open  — []
+PASS  [UNIT] missing fileId blocks publication (missing_fileId)
+PASS  [UNIT] missing verificationUrl blocks publication (missing_verificationUrl)
+PASS  [UNIT] missing lotNumber blocks publication (missing_lotNumber)
+PASS  [UNIT] missing labReportId blocks publication (missing_labReportId)
+PASS  [UNIT] missing laboratoryId blocks publication (missing_laboratoryId)
+PASS  [UNIT] missing productSlug blocks publication (missing_productSlug)
+PASS  [UNIT] missing permanent strength blocks publication
+PASS  [UNIT] a label without a permanent strength is unresolved (re-select it)
+PASS  [UNIT] STRENGTH RENAME: a record linked by id stays valid when its label changed (no unknown_size)
+PASS  [UNIT] a strength id of another product blocks publication
+PASS  [UNIT] not reviewed blocks publication
+PASS  [UNIT] synthetic record can never be published
+PASS  [UNIT] unconfirmed link blocks publication
+PASS  [UNIT] A NEW PDF requires a new confirmation even with the same URL and report
+PASS  [UNIT] a changed report number requires a new confirmation
+PASS  [UNIT] a changed URL requires a new confirmation
+PASS  [UNIT] a confirmation made before PDF binding (no sha) needs re-confirmation for publication
+PASS  [UNIT] public display tolerates a legacy confirmation without a PDF hash (link + report match)
+PASS  [UNIT] lab binding: confirmed under lab-1, record now under lab-2 (shared host) → not confirmed; publication blocked
+PASS  [UNIT] lab binding: the shared host itself is valid for lab-2 (only the binding fails, not the address rule)
+PASS  [UNIT] lab binding: re-confirmed under lab-2 → confirmed
+PASS  [UNIT] lab binding: a confirmation without a recorded laboratory can't approve or publish
+PASS  [UNIT] lab binding: public display of a legacy confirmation (no laboratory recorded) is unchanged
+PASS  [UNIT] lab binding: public display drops a link confirmed under a different laboratory
+PASS  [UNIT] unsafe URL (http) blocks publication
+PASS  [UNIT] host not recorded for the laboratory blocks publication
+PASS  [UNIT] a link disabled for security blocks (re)publication
+PASS  [UNIT] test date after issue date is ADVISORY, not a veto
+PASS  [UNIT] a future date is ADVISORY (Central today)
+PASS  [UNIT] an invalid structured date is still rejected
+PASS  [UNIT] a laboratory-reported failure is advisory (owner may publish after acknowledgment)
+PASS  [UNIT] purity outside VeriCert criteria is advisory and labelled as VeriCert's criteria, not a laboratory status
+PASS  [UNIT] a missing result is never a pass — it is 'requires review', not located (Remediation: never 'not performed' unless printed)  — {"key":"purity","label":"Chromatographic purity","status":"requires_review","detail":"No purity result recorded — not located by extraction. Check the PDF (required ≥ 99%)."}
+PASS  [UNIT] acknowledgment clears the advisory gate without changing the finding
+PASS  [UNIT] a materially changed finding needs a NEW acknowledgment
+PASS  [UNIT] failed findings are reported apart: laboratory vs VeriCert criteria
+PASS  [UNIT] no inventory finding exists any more (lot_not_in_catalog / inventory_lot_mismatch / availability_mismatch)
+PASS  [UNIT] printed compound differing from the product is a hard identity conflict
+PASS  [UNIT] printed strength differing from the strength is a hard identity conflict
+PASS  [UNIT] printed lot differing from the VeriCert lot is a hard identity conflict
+PASS  [UNIT] a documented association resolves exactly that identity finding (recorded, not acknowledged)
+PASS  [UNIT] a resolution for different wording does not clear a changed finding
+PASS  [UNIT] an acknowledgment can't clear an identity conflict (it isn't advisory)
+PASS  [UNIT] the same VeriCert lot under another strength is a hard conflict
+PASS  [UNIT] a genuine retest (same lot, same strength, other report) is allowed
+PASS  [UNIT] same lot + same report number is a duplicate
+PASS  [UNIT] New Lot on a lot already entered is refused (use Add Retest / Replace)
+PASS  [UNIT] a retest without an existing lot is refused
+PASS  [UNIT] a lot first entered for another strength can't take this one
+PASS  [UNIT] a historical lot without its effective date is refused
+PASS  [UNIT] a historical date that would make it CURRENT ahead of a newer published lot is refused
+PASS  [UNIT] a historical date below the newest published lot is accepted
+PASS  [UNIT] only one lot for the strength: a historical entry may legitimately be current (nothing invented)
+PASS  [UNIT] quantity criterion uses the strength's CURRENT label through its id
+PASS  [UNIT] measured quantity is judged against label strength — never replaced by it (no measurement: requires review, not located)  — {"key":"quantity","label":"Measured quantity","status":"requires_review","detail":"No measured quantity recorded — not located by extraction. Check the PDF and enter it; if the laboratory states it was not tested, record that statement. (required ≥ 100% of the labeled quantity; no maximum)"}
+PASS  [UNIT] a range or qualifier is never turned into a figure
+PASS  [UNIT] URL rules: https only
+PASS  [UNIT] URL rules: no credentials
+PASS  [UNIT] URL rules: no homepage
+PASS  [UNIT] URL rules: no search page
+PASS  [UNIT] URL rules: no control characters / javascript:
+PASS  [UNIT] URL rules: a record URL without the report number (Vanguard-style UUID) is acceptable
+PASS  [UNIT] rules FULL: labReportId = "NAS-2026-1104-17"  — got "NAS-2026-1104-17"
+PASS  [UNIT] rules FULL: lotNumber = "VC-KPV-2611.A.2026"  — got "VC-KPV-2611.A.2026"
+PASS  [UNIT] rules FULL: compoundName = "KPV"  — got "KPV"
+PASS  [UNIT] rules FULL: strength = "10 mg"  — got "10 mg"
+PASS  [UNIT] rules FULL: testedOn = "2026-10-03"  — got "2026-10-03"
+PASS  [UNIT] rules FULL: issuedOn = "2026-10-06"  — got "2026-10-06"
+PASS  [UNIT] rules FULL: purityResult = "99.62%"  — got "99.62%"
+PASS  [UNIT] rules FULL: quantityResult = "10.84 mg"  — got "10.84 mg"
+PASS  [UNIT] rules FULL: appearance = "White lyophilized powder"  — got "White lyophilized powder"
+PASS  [UNIT] rules FULL: verificationUrl = "https://verify.northbrook-lab.test/verify/8f14e45f-ceea-467a-9c3c-1a2b3c4d5e6f"  — got "https://verify.northbrook-lab.test/verify/8f14e45f-ceea-467a-9c3c-1a2b3c4d5e6f"
+PASS  [UNIT] rules FULL: test endotoxins {"result":"< 0.5 EU/mg","limit":"≤ 5 EU/mg","status":"passed","numeric":0.5,"unit":"EU/mg","qualifier":"<"}  — {"key":"endotoxins","name":"Bacterial endotoxins","method":"USP <85>","result":"< 0.5 EU/mg","status":"passed","numeric":0.5,"unit":"EU/mg","qualifier":"<","limit":"≤ 5 EU/mg","reportedStatus":"Pass","source":"Bacterial Endotoxins | USP <85> | ≤ 5 EU/mg | < 0.5 EU/mg | Pass","id":"endotoxins","definitionId":"endotoxins","category":"microbiological","page":1,"footnote":null,"sample":null,"origin":"extracted"}
+PASS  [UNIT] rules FULL: test sterility {"result":"No growth","limit":"Sterile","status":"passed"}  — {"key":"sterility","name":"Sterility (USP <71>)","method":"USP <71>","result":"No growth","status":"passed","numeric":null,"unit":null,"qualifier":null,"limit":"Sterile","reportedStatus":"Pass","source":"Sterility | USP <71> | Sterile | No growth | Pass","id":"sterility","definitionId":"sterility","category":"microbiological","page":1,"footnote":null,"sample":null,"origin":"extracted"}
+PASS  [UNIT] rules FULL: test fentanyl {"result":"Not detected","status":"passed","numeric":null,"qualifier":"ND"}  — {"key":"fentanyl","name":"Fentanyl","method":"LC-MS/MS","result":"Not detected","status":"passed","numeric":null,"unit":null,"qualifier":"ND","limit":"Not detected","reportedStatus":"Pass","source":"Fentanyl Screening | LC-MS/MS | Not detected | Not detected | Pass","id":"fentanyl","definitionId":"fentanyl","category":"contaminants","page":1,"footnote":null,"sample":null,"origin":"extracted"}
+PASS  [UNIT] rules FULL: test heavy_metals {"result":"2.1 ppm","status":"passed","numeric":2.1,"unit":"ppm"}  — {"key":"heavy_metals","name":"Heavy metals","method":"ICP-MS","result":"2.1 ppm","status":"passed","numeric":2.1,"unit":"ppm","qualifier":null,"limit":"≤ 10 ppm","reportedStatus":"Pass","source":"Heavy Metals | ICP-MS | ≤ 10 ppm | 2.1 ppm | Pass","id":"heavy_metals","definitionId":"heavy_metals","category":"contaminants","page":1,"footnote":null,"sample":null,"origin":"extracted"}
+PASS  [UNIT] rules LINES: labReportId = "WPT261101-4 016"  — got "WPT261101-4 016"
+PASS  [UNIT] rules LINES: lotNumber = "VC-BPC-2610-B"  — got "VC-BPC-2610-B"
+PASS  [UNIT] rules LINES: compoundName = "BPC-157"  — got "BPC-157"
+PASS  [UNIT] rules LINES: strength = "10 mg"  — got "10 mg"
+PASS  [UNIT] rules LINES: testedOn = null  — got null
+PASS  [UNIT] rules LINES: issuedOn = "2026-03-12"  — got "2026-03-12"
+PASS  [UNIT] rules LINES: purityResult = "> 99%"  — got "> 99%"
+PASS  [UNIT] rules LINES: quantityResult = null  — got null
+PASS  [UNIT] rules LINES: appearance = null  — got null
+PASS  [UNIT] rules LINES: verificationUrl = null  — got null
+PASS  [UNIT] rules LINES: test fentanyl {"result":"Not Detected","status":"requires_review","qualifier":"ND"}  — {"key":"fentanyl","name":"Fentanyl","method":null,"result":"Not Detected","status":"requires_review","numeric":null,"unit":null,"qualifier":"ND","limit":null,"reportedStatus":null,"source":"Fentanyl: Not Detected","id":"fentanyl","definitionId":"fentanyl","category":"contaminants","page":1,"footnote":null,"sample":null,"origin":"extracted"}
+PASS  [UNIT] rules LINES: test endotoxins {"result":"0.8 EU/mg","status":"requires_review","numeric":0.8,"unit":"EU/mg"}  — {"key":"endotoxins","name":"Bacterial endotoxins","method":"LAL","result":"0.8 EU/mg","status":"requires_review","numeric":0.8,"unit":"EU/mg","qualifier":null,"limit":null,"reportedStatus":null,"source":"Endotoxins (LAL): 0.8 EU/mg","id":"endotoxins","definitionId":"endotoxins","category":"microbiological","page":1,"footnote":null,"sample":null,"origin":"extracted"}
+PASS  [UNIT] rules LINES: test identity {"result":"Conforms","status":"passed","method":"LC-MS"}  — {"key":"identity","name":"Identity","method":"LC-MS","result":"Conforms","status":"passed","numeric":null,"unit":null,"qualifier":null,"limit":null,"reportedStatus":null,"source":"Identity (LC-MS): Conforms","id":"identity","definitionId":"identity","category":"identity","page":1,"footnote":null,"sample":null,"origin":"extracted"}
+PASS  [UNIT] rules FAILED: labReportId = "HPL-55102"  — got "HPL-55102"
+PASS  [UNIT] rules FAILED: lotNumber = "VC-TB5-2609"  — got "VC-TB5-2609"
+PASS  [UNIT] rules FAILED: compoundName = "TB-500"  — got "TB-500"
+PASS  [UNIT] rules FAILED: strength = null  — got null
+PASS  [UNIT] rules FAILED: testedOn = null  — got null
+PASS  [UNIT] rules FAILED: issuedOn = null  — got null
+PASS  [UNIT] rules FAILED: purityResult = null  — got null
+PASS  [UNIT] rules FAILED: quantityResult = null  — got null
+PASS  [UNIT] rules FAILED: appearance = null  — got null
+PASS  [UNIT] rules FAILED: verificationUrl = null  — got null
+PASS  [UNIT] rules FAILED: test endotoxins {"result":"12 EU/mg","limit":"≤ 5 EU/mg","status":"requires_review","numeric":12,"unit":"EU/mg"}  — {"key":"endotoxins","name":"Bacterial endotoxins","method":null,"result":"12 EU/mg","status":"requires_review","numeric":12,"unit":"EU/mg","qualifier":null,"limit":"≤ 5 EU/mg","reportedStatus":null,"source":"Endotoxins: 12 EU/mg; Limit: ≤ 5 EU/mg","id":"endotoxins","definitionId":"endotoxins","category":"microbiological","page":1,"footnote":null,"sample":null,"origin":"extracted"}
+PASS  [UNIT] rules FAILED: test sterility {"result":"Fail","status":"failed"}  — {"key":"sterility","name":"Sterility (USP <71>)","method":null,"result":"Fail","status":"failed","numeric":null,"unit":null,"qualifier":null,"limit":null,"reportedStatus":null,"source":"Sterility: Fail","id":"sterility","definitionId":"sterility","category":"microbiological","page":1,"footnote":null,"sample":null,"origin":"extracted"}
+PASS  [UNIT] FULL: the accreditation certificate number is never the report number
+PASS  [UNIT] FULL: the manufacturer lot is never the VeriCert lot
+PASS  [UNIT] FULL: a specification is never the purity result
+PASS  [UNIT] FULL: every found value keeps its source passage
+PASS  [UNIT] LINES: an ambiguous date is rejected with a reason (left empty)
+PASS  [UNIT] LINES: the stated quantity is NOT recorded as the measured quantity
+PASS  [UNIT] AI candidate labReportId is refused  — the passage cites an accreditation, not this certificate's own number
+PASS  [UNIT] AI candidate lotNumber is refused  — the passage holds a longer identifier ("vc-kpv-2611.a.2026") — the value looks incomplete
+PASS  [UNIT] AI candidate quantityResult is refused  — the passage gives a label / declared / nominal amount, not the measured quantity
+PASS  [UNIT] AI candidate purityResult is refused  — the value is a specification or limit, not the result
+PASS  [UNIT] AI candidate testedOn is refused  — the quoted passage isn't in the document's text
+PASS  [UNIT] AI candidate compoundName is accepted
+PASS  [UNIT] AI candidate issuedOn is accepted
+PASS  [UNIT] AI test with an invented value inside a larger number ("0 ppm" in "10 ppm") is refused
+PASS  [UNIT] AI test with a genuine passage is accepted with limit and laboratory status
+PASS  [UNIT] parseFinding: '< 0.5 EU/mg' → 0.5, EU/mg, <
+PASS  [UNIT] parseFinding: 'Not detected' has no number (never zero)
+PASS  [UNIT] parseFinding: a range has no number
+PASS  [UNIT] status: 'Not detected' without a printed status requires review (never a pass)
+PASS  [UNIT] status: blank result is 'not performed'
+PASS  [UNIT] status: printed 'Fail' is failed
+PASS  [UNIT] scanned PDF (no text layer): nothing extracted
+PASS  [UNIT] boundedIn: whole token required
+PASS  [UNIT] groups by permanent strength: 10mg and 20mg stay separate
+PASS  [UNIT] a renamed strength (same id, different stored label) stays ONE group
+PASS  [UNIT] window: the lot older than 12 months leaves ordinary browsing and is counted
+PASS  [UNIT] window: the current lot stays even when older than 12 months
+PASS  [UNIT] windowed name search: no lot older than 12 months
+PASS  [UNIT] windowed EXACT lot search reaches the older lot, marked as matched
+PASS  [UNIT] windowed report-number search doesn't bypass the window for an older lot
+PASS  [UNIT] an unknown exact lot returns nothing (never substitutes a current certificate)
+PASS  [UNIT] lot carries default report = newest testing, cap color, and ALL its published warnings
+PASS  [UNIT] public projection carries no findings
+PASS  [UNIT] pdp projection keeps the findings
+PASS  [UNIT] unchanged save: same test with reordered keys and absent-vs-null optional fields is EQUAL
+PASS  [UNIT] a real change is still a change (result, status, a value to null)
+PASS  [UNIT] warnings: laboratory failure and VeriCert-criteria result are separate kinds
+PASS  [UNIT] warnings carry no analytical value (Section 27.3): only kind, report and test
+PASS  [UNIT] findings: laboratory status and VeriCert acceptance are separate fields
+PASS  [UNIT] findings: no provenance passage or internal note leaks into the product-page projection
+PASS  [UNIT] revision id changes when a correction publishes (new PDF + new publication time)
+
+[COA-UNIT] 169 passed, 0 failed (169 checks)

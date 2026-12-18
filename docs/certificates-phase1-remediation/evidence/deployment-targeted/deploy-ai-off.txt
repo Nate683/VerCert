@@ -1,0 +1,11 @@
+PASS  [AI-OFF] SETUP: Certificate B fixture uploads as a synthetic test record (201)  — {"record":{"id":"1b2b61f3-444d-4769-b5b1-2dab9f1044ba","lotNumber":"Blue Cap","productSlug":"cjc-1295-ipamorelin-blend","compoundName":"CJC-1295 / Ipamorelin Bl
+PASS  [AI-OFF] CERTIFICATE AI OFF: key present, switch unset → extraction method 'rules', no model  — rules null
+PASS  [AI-OFF] CERTIFICATE AI OFF: NO request reached the provider during upload
+PASS  [AI-OFF] CERTIFICATE AI OFF: deterministic extraction is complete (lot, report, issue date, both components)  — ["Blue Cap","V260902-51 002","2026-09-25",["11.98 mg","18.79 mg"]]
+PASS  [AI-OFF] CERTIFICATE AI OFF: no 'AI extraction was unavailable' note (AI is disabled, not failing)
+PASS  [AI-OFF] CERTIFICATE AI OFF: re-extraction also uses the rules and sends nothing  — 200 rules requests=0
+PASS  [AI-OFF] ASSISTANT NOT DISRUPTED: the Executive Assistant still uses the shared credential (one request, dummy key, local mock)  — 200 requests=1 {"answer":"Mock assistant answer."}
+PASS  [AI-OFF] ASSISTANT: what it sent contains no certificate data (no lot, report number or PDF text)
+PASS  [AI-OFF] PRIVACY: the test record is not published
+
+[AI-OFF] 9 passed, 0 failed (9 checks)

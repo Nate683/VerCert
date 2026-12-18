@@ -1,0 +1,190 @@
+PASS  [V3] desktop 1280: order Logo → Compound Search → SHOP → HOW WE TEST → ABOUT → CONTACT → VERIFY → SIGN IN → CART  — Logo → Compound Search → SHOP → HOW WE TEST → ABOUT → CONTACT → Verify Before You Buy → Sign In → Cart @ 40,184,412,479,616,695,795,1078,1163
+PASS  [V3] desktop 1280: header 87px, field 204×41.5 slate blue with 1px gold border, no horizontal scroll  — {"w":204,"h":41.5,"bg":"#223255","border":"1px"}
+PASS  [V3] desktop 1280: "COMPOUNDS & PRICES" first  — COMPOUNDS & PRICES
+PASS  [V3] desktop 1280: both phrases, gold ≈4.8 s / gray ≈2.8 s per cycle (incl. 300 ms fade), soft fade  — gold 4815 gray 2808/2799 min opacity 0.00
+PASS  [V3] desktop 1280: both phrases fit (gold 149px, gray 143px in 154px)
+PASS  [V3] desktop 1280: rotation stops on focus  — COMPOUNDS & PRICES
+PASS  [V3] desktop 1280: dropdown hangs from the field's left edge, fully inside the viewport  — {"fieldLeft":184,"fieldBottom":138,"left":184,"right":600,"top":142,"vw":1280,"results":1,"thumbs":1,"label":"VIEW ALL COMPOUNDS & PRICES →"}
+PASS  [V3] desktop 1280: dropdown action reads "VIEW ALL COMPOUNDS & PRICES →" (no count)  — VIEW ALL COMPOUNDS & PRICES →
+PASS  [V3] desktop 1280: choosing a compound goes to /register
+PASS  [V3] desktop 1280: VERIFY BEFORE YOU BUY still opens its verification panel  — {"expanded":"true","panel":true}
+PASS  [V3] desktop 1366: order Logo → Compound Search → SHOP → HOW WE TEST → ABOUT → CONTACT → VERIFY → SIGN IN → CART  — Logo → Compound Search → SHOP → HOW WE TEST → ABOUT → CONTACT → Verify Before You Buy → Sign In → Cart @ 76,219,447,515,652,731,830,1113,1198
+PASS  [V3] desktop 1366: header 87px, field 204×41.5 slate blue with 1px gold border, no horizontal scroll  — {"w":204,"h":41.5,"bg":"#223255","border":"1px"}
+PASS  [V3] desktop 1366: "COMPOUNDS & PRICES" first  — COMPOUNDS & PRICES
+PASS  [V3] desktop 1366: both phrases, gold ≈4.8 s / gray ≈2.8 s per cycle (incl. 300 ms fade), soft fade  — gold 4816 gray 2831/2817 min opacity 0.00
+PASS  [V3] desktop 1366: both phrases fit (gold 149px, gray 143px in 154px)
+PASS  [V3] desktop 1366: rotation stops on focus  — COMPOUNDS & PRICES
+PASS  [V3] desktop 1366: dropdown hangs from the field's left edge, fully inside the viewport  — {"fieldLeft":219,"fieldBottom":138,"left":219,"right":635,"top":142,"vw":1366,"results":1,"thumbs":1,"label":"VIEW ALL COMPOUNDS & PRICES →"}
+PASS  [V3] desktop 1366: dropdown action reads "VIEW ALL COMPOUNDS & PRICES →" (no count)  — VIEW ALL COMPOUNDS & PRICES →
+PASS  [V3] desktop 1366: choosing a compound goes to /register
+PASS  [V3] desktop 1366: VERIFY BEFORE YOU BUY still opens its verification panel  — {"expanded":"true","panel":true}
+PASS  [V3] desktop 1440: order Logo → Compound Search → SHOP → HOW WE TEST → ABOUT → CONTACT → VERIFY → SIGN IN → CART  — Logo → Compound Search → SHOP → HOW WE TEST → ABOUT → CONTACT → Verify Before You Buy → Sign In → Cart @ 113,256,484,552,689,768,867,1150,1235
+PASS  [V3] desktop 1440: header 87px, field 204×41.5 slate blue with 1px gold border, no horizontal scroll  — {"w":204,"h":41.5,"bg":"#223255","border":"1px"}
+PASS  [V3] desktop 1440: "COMPOUNDS & PRICES" first  — COMPOUNDS & PRICES
+PASS  [V3] desktop 1440: both phrases, gold ≈4.8 s / gray ≈2.8 s per cycle (incl. 300 ms fade), soft fade  — gold 4767 gray 2859/2790 min opacity 0.00
+PASS  [V3] desktop 1440: both phrases fit (gold 149px, gray 143px in 154px)
+PASS  [V3] desktop 1440: rotation stops on focus  — COMPOUNDS & PRICES
+PASS  [V3] desktop 1440: dropdown hangs from the field's left edge, fully inside the viewport  — {"fieldLeft":256,"fieldBottom":138,"left":256,"right":672,"top":142,"vw":1440,"results":1,"thumbs":1,"label":"VIEW ALL COMPOUNDS & PRICES →"}
+PASS  [V3] desktop 1440: dropdown action reads "VIEW ALL COMPOUNDS & PRICES →" (no count)  — VIEW ALL COMPOUNDS & PRICES →
+PASS  [V3] desktop 1440: choosing a compound goes to /register
+PASS  [V3] desktop 1440: VERIFY BEFORE YOU BUY still opens its verification panel  — {"expanded":"true","panel":true}
+PASS  [V3] tablet 768: unchanged layout — search in the top row on the right, VERIFY in its own row, header 146px  — {"header":146,"searchInTopRow":true,"searchRight":236,"verifyVisible":1}
+PASS  [V3] tablet 768: dropdown inside the viewport  — {"left":116,"right":532,"vw":768}
+PASS  [V3] tablet 1024: unchanged layout — search in the top row on the right, VERIFY in its own row, header 146px  — {"header":146,"searchInTopRow":true,"searchRight":252,"verifyVisible":1}
+PASS  [V3] tablet 1024: dropdown inside the viewport  — {"left":356,"right":772,"vw":1024}
+PASS  [V3] tablet 1279: unchanged layout — search in the top row on the right, VERIFY in its own row, header 146px  — {"header":146,"searchInTopRow":true,"searchRight":252,"verifyVisible":1}
+PASS  [V3] tablet 1279: dropdown inside the viewport  — {"left":611,"right":1027,"vw":1279}
+PASS  [V3] phone 360: search permanently visible in the second row, VERIFY not in the rows, header height unchanged (133px)  — {"header":133,"searchVisible":true,"searchBelowTopRow":true,"searchInside":true,"verifyVisible":0}
+PASS  [V3] phone 360: full "VIEW COMPOUNDS & PRICES" first, fits (185px in 278px)  — VIEW COMPOUNDS & PRICES
+PASS  [V3] phone 360: menu opens with VERIFY BEFORE YOU BUY first (emblem kept), no search inside, nothing duplicated  — {"verifyFirst":true,"searchInMenu":0,"verifyButtonsVisible":1,"searchesVisible":1,"emblem":true}
+PASS  [V3] phone 360: VERIFY from the menu closes the menu and opens the verification panel (public, no sign-in)  — {"menuClosed":true,"panel":true}
+PASS  [V3] phone 360: dropdown opens under the row search, inside the viewport; gray name, gold price, thumbnail  — {"left":16,"right":344,"vw":360,"name":"GHK-Cu","nameColor":"#c0bcb3","price":"#c9a227","thumbs":1}
+PASS  [V3] phone 360: with the keyboard open (emulated 420px viewport) the field and first result stay visible  — {"firstResultBottom":322,"inputBottom":236,"vh":420}
+PASS  [V3] phone 360: the clear control empties the field
+PASS  [V3] phone 390: search permanently visible in the second row, VERIFY not in the rows, header height unchanged (133px)  — {"header":133,"searchVisible":true,"searchBelowTopRow":true,"searchInside":true,"verifyVisible":0}
+PASS  [V3] phone 390: full "VIEW COMPOUNDS & PRICES" first, fits (185px in 308px)  — VIEW COMPOUNDS & PRICES
+PASS  [V3] phone 390: menu opens with VERIFY BEFORE YOU BUY first (emblem kept), no search inside, nothing duplicated  — {"verifyFirst":true,"searchInMenu":0,"verifyButtonsVisible":1,"searchesVisible":1,"emblem":true}
+PASS  [V3] phone 390: VERIFY from the menu closes the menu and opens the verification panel (public, no sign-in)  — {"menuClosed":true,"panel":true}
+PASS  [V3] phone 390: dropdown opens under the row search, inside the viewport; gray name, gold price, thumbnail  — {"left":16,"right":374,"vw":390,"name":"GHK-Cu","nameColor":"#c0bcb3","price":"#c9a227","thumbs":1}
+PASS  [V3] phone 390: with the keyboard open (emulated 420px viewport) the field and first result stay visible  — {"firstResultBottom":322,"inputBottom":236,"vh":420}
+PASS  [V3] phone 390: the clear control empties the field
+PASS  [V3] phone 430: search permanently visible in the second row, VERIFY not in the rows, header height unchanged (133px)  — {"header":133,"searchVisible":true,"searchBelowTopRow":true,"searchInside":true,"verifyVisible":0}
+PASS  [V3] phone 430: full "VIEW COMPOUNDS & PRICES" first, fits (185px in 348px)  — VIEW COMPOUNDS & PRICES
+PASS  [V3] phone 430: menu opens with VERIFY BEFORE YOU BUY first (emblem kept), no search inside, nothing duplicated  — {"verifyFirst":true,"searchInMenu":0,"verifyButtonsVisible":1,"searchesVisible":1,"emblem":true}
+PASS  [V3] phone 430: VERIFY from the menu closes the menu and opens the verification panel (public, no sign-in)  — {"menuClosed":true,"panel":true}
+PASS  [V3] phone 430: dropdown opens under the row search, inside the viewport; gray name, gold price, thumbnail  — {"left":16,"right":414,"vw":430,"name":"GHK-Cu","nameColor":"#c0bcb3","price":"#c9a227","thumbs":1}
+PASS  [V3] phone 430: with the keyboard open (emulated 420px viewport) the field and first result stay visible  — {"firstResultBottom":302,"inputBottom":216,"vh":420}
+PASS  [V3] phone 430: the clear control empties the field
+PASS  [V3] register desktop: heading, text and button exactly as specified  — Explore before you register | Discover our compounds, strengths and pricing. No account required. | VIEW COMPOUNDS & PRICES →
+PASS  [V3] register desktop: placed after the intro paragraph and before the account benefits
+PASS  [V3] register desktop: thin navy outline, navy lettering, no fill, gold-ink icon, navy heading; type="button"  — {"border":"#132544","color":"#132544","bg":"rgba(0, 0, 0, 0)","icon":"#82673b","type":"button"}
+PASS  [V3] register desktop: no card / banner / coloured background around it; CREATE ACCOUNT stays the gold-filled primary action  — #c9a227
+PASS  [V3] register desktop: invitation text and button ≥ 4.5:1  — 5.02 / 15.26
+PASS  [V3] register desktop: the button opens the shared overlay directly (no navigation, same URL)
+PASS  [V3] register phone: heading, text and button exactly as specified  — Explore before you register | Discover our compounds, strengths and pricing. No account required. | VIEW COMPOUNDS & PRICES →
+PASS  [V3] register phone: placed after the intro paragraph and before the account benefits, above the form
+PASS  [V3] register phone: thin navy outline, navy lettering, no fill, gold-ink icon, navy heading; type="button"  — {"border":"#132544","color":"#132544","bg":"rgba(0, 0, 0, 0)","icon":"#82673b","type":"button"}
+PASS  [V3] register phone: no card / banner / coloured background around it; CREATE ACCOUNT stays the gold-filled primary action  — #c9a227
+PASS  [V3] register phone: invitation text and button ≥ 4.5:1  — 5.02 / 15.26
+PASS  [V3] register phone: the button opens the shared overlay directly (no navigation, same URL)
+PASS  [V3] state desktop: starting state captured (all fields filled, a validation error shown)  — 9 controls
+PASS  [V3] state desktop: after opening and closing with × — every value, checkbox, the validation message and the same form element (no remount); no submit; focus on the invitation  — invitation · submits 0
+PASS  [V3] state desktop: page position restored after ×  — 76 → 76
+PASS  [V3] state desktop: after Escape — every value, checkbox, the validation message and the same form element (no remount); no submit; focus on the invitation  — invitation · submits 0
+PASS  [V3] state desktop: after clicking the backdrop — every value, checkbox, the validation message and the same form element (no remount); no submit; focus on the invitation  — invitation · submits 0
+PASS  [V3] state desktop: after searching, pressing Enter, clearing, scrolling the list and a no-results search — every value, checkbox, the validation message and the same form element (no remount); no submit; focus on the invitation  — invitation · submits 0
+PASS  [V3] state desktop: after selecting a compound — every value, checkbox, the validation message and the same form element (no remount); no submit; focus on the heading  — register-form-heading · submits 0
+PASS  [V3] state desktop: after selecting a strength — every value, checkbox, the validation message and the same form element (no remount); no submit; focus on the heading  — register-form-heading · submits 0
+PASS  [V3] state desktop: after CREATE YOUR FREE ACCOUNT — every value, checkbox, the validation message and the same form element (no remount); no submit; focus on the heading  — register-form-heading · submits 0
+PASS  [V3] state desktop: after three more open / search / close cycles — every value, checkbox, the validation message and the same form element (no remount); no submit; focus on the invitation  — invitation · submits 0
+PASS  [V3] state desktop: no navigation and no history entries during all overlay use  — navigations 0, history 2 → 2
+PASS  [V3] state desktop: no name, email or password in localStorage, sessionStorage, cookies, the URL or any request during overlay use  — 0 requests checked
+PASS  [V3] state desktop: registration then completes normally with the same entries (account created locally)  — user row present · now at /shop
+PASS  [V3] state phone: starting state captured (all fields filled, a validation error shown)  — 9 controls
+PASS  [V3] state phone: after opening and closing with × — every value, checkbox, the validation message and the same form element (no remount); no submit; focus on the invitation  — invitation · submits 0
+PASS  [V3] state phone: page position restored after ×  — 141 → 141
+PASS  [V3] state phone: after Escape — every value, checkbox, the validation message and the same form element (no remount); no submit; focus on the invitation  — invitation · submits 0
+PASS  [V3] state phone: after clicking the backdrop — every value, checkbox, the validation message and the same form element (no remount); no submit; focus on the invitation  — invitation · submits 0
+PASS  [V3] state phone: after searching, pressing Enter, clearing, scrolling the list and a no-results search — every value, checkbox, the validation message and the same form element (no remount); no submit; focus on the invitation  — invitation · submits 0
+PASS  [V3] state phone: after selecting a compound — every value, checkbox, the validation message and the same form element (no remount); no submit; focus on the heading  — register-form-heading · submits 0
+PASS  [V3] state phone: after selecting a strength — every value, checkbox, the validation message and the same form element (no remount); no submit; focus on the heading  — register-form-heading · submits 0
+PASS  [V3] state phone: after CREATE YOUR FREE ACCOUNT — every value, checkbox, the validation message and the same form element (no remount); no submit; focus on the heading  — register-form-heading · submits 0
+PASS  [V3] state phone: after three more open / search / close cycles — every value, checkbox, the validation message and the same form element (no remount); no submit; focus on the invitation  — invitation · submits 0
+PASS  [V3] state phone: no navigation and no history entries during all overlay use  — navigations 0, history 2 → 2
+PASS  [V3] state phone: no name, email or password in localStorage, sessionStorage, cookies, the URL or any request during overlay use  — 0 requests checked
+PASS  [V3] state phone: registration then completes normally with the same entries (account created locally)  — user row present · now at /shop
+PASS  [V3] overlay (desktop header): one overlay, heading "VIEW ALL COMPOUNDS & PRICES" (no count), full catalog of 30 alphabetically, no thumbnails  — VIEW ALL COMPOUNDS & PRICES
+PASS  [V3] overlay (desktop header): search field labelled, placeholder "Search compounds...", focus on close (no keyboard raised), page scroll locked
+PASS  [V3] overlay (desktop header): no hidden product, deactivated strength, BAC Water, stock or SKU shown
+PASS  [V3] overlay (desktop header): full name, partial name, alternate name and CAS all match  — bpc-157 | glow-blend | cjc-1295-ipamorelin-blend | 5-amino-1mq
+PASS  [V3] overlay (desktop header): filters the COMPLETE catalog — "e" matches 15 (more than the autocomplete's 8), still alphabetical  — 15
+PASS  [V3] overlay (desktop header): every matched row has its strengths and prices exactly as the catalog
+PASS  [V3] overlay (desktop header): no results → "No matching compounds found." (announced), search and clear still there  — {"msg":"No matching compounds found.","role":"status","input":true,"clear":true}
+PASS  [V3] overlay (desktop header): clearing restores the full catalog
+PASS  [V3] overlay (desktop header): the list scrolls on its own; header, search and CREATE YOUR FREE ACCOUNT stay on screen; no horizontal scroll  — {"scrolled":true,"header":true,"search":true,"cta":true,"overflow":false}
+PASS  [V3] overlay (desktop header): Tab stays inside the dialog; thin hairline border, gold-ink icon  — {"box":"#e3e5e9","icon":"#82673b"}
+PASS  [V3] overlay (desktop header): page scroll restored on close; reopening starts with an empty search and the full catalog  — {"unlocked":"","value":"","rows":30}
+PASS  [V3] overlay (desktop header): from a non-registration page, CREATE YOUR FREE ACCOUNT still goes to /register
+PASS  [V3] overlay (phone header): one overlay, heading "VIEW ALL COMPOUNDS & PRICES" (no count), full catalog of 30 alphabetically, no thumbnails  — VIEW ALL COMPOUNDS & PRICES
+PASS  [V3] overlay (phone header): search field labelled, placeholder "Search compounds...", focus on close (no keyboard raised), page scroll locked
+PASS  [V3] overlay (phone header): no hidden product, deactivated strength, BAC Water, stock or SKU shown
+PASS  [V3] overlay (phone header): full name, partial name, alternate name and CAS all match  — bpc-157 | glow-blend | cjc-1295-ipamorelin-blend | 5-amino-1mq
+PASS  [V3] overlay (phone header): filters the COMPLETE catalog — "e" matches 15 (more than the autocomplete's 8), still alphabetical  — 15
+PASS  [V3] overlay (phone header): every matched row has its strengths and prices exactly as the catalog
+PASS  [V3] overlay (phone header): no results → "No matching compounds found." (announced), search and clear still there  — {"msg":"No matching compounds found.","role":"status","input":true,"clear":true}
+PASS  [V3] overlay (phone header): clearing restores the full catalog
+PASS  [V3] overlay (phone header): the list scrolls on its own; header, search and CREATE YOUR FREE ACCOUNT stay on screen; no horizontal scroll  — {"scrolled":true,"header":true,"search":true,"cta":true,"overflow":false}
+PASS  [V3] overlay (phone header): Tab stays inside the dialog; thin hairline border, gold-ink icon  — {"box":"#e3e5e9","icon":"#82673b"}
+PASS  [V3] overlay (phone header): with the keyboard open (emulated 420px viewport) close, search and CTA stay reachable and rows remain browsable  — {"close":true,"input":true,"cta":true,"rowsVisible":2}
+PASS  [V3] overlay (phone header): page scroll restored on close; reopening starts with an empty search and the full catalog  — {"unlocked":"","value":"","rows":30}
+PASS  [V3] overlay (phone header): from a non-registration page, CREATE YOUR FREE ACCOUNT still goes to /register
+PASS  [V3] overlay (desktop register): one overlay, heading "VIEW ALL COMPOUNDS & PRICES" (no count), full catalog of 30 alphabetically, no thumbnails  — VIEW ALL COMPOUNDS & PRICES
+PASS  [V3] overlay (desktop register): search field labelled, placeholder "Search compounds...", focus on close (no keyboard raised), page scroll locked
+PASS  [V3] overlay (desktop register): no hidden product, deactivated strength, BAC Water, stock or SKU shown
+PASS  [V3] overlay (desktop register): full name, partial name, alternate name and CAS all match  — bpc-157 | glow-blend | cjc-1295-ipamorelin-blend | 5-amino-1mq
+PASS  [V3] overlay (desktop register): filters the COMPLETE catalog — "e" matches 15 (more than the autocomplete's 8), still alphabetical  — 15
+PASS  [V3] overlay (desktop register): every matched row has its strengths and prices exactly as the catalog
+PASS  [V3] overlay (desktop register): no results → "No matching compounds found." (announced), search and clear still there  — {"msg":"No matching compounds found.","role":"status","input":true,"clear":true}
+PASS  [V3] overlay (desktop register): clearing restores the full catalog
+PASS  [V3] overlay (desktop register): the list scrolls on its own; header, search and CREATE YOUR FREE ACCOUNT stay on screen; no horizontal scroll  — {"scrolled":true,"header":true,"search":true,"cta":true,"overflow":false}
+PASS  [V3] overlay (desktop register): Tab stays inside the dialog; thin hairline border, gold-ink icon  — {"box":"#e3e5e9","icon":"#82673b"}
+PASS  [V3] overlay (desktop register): page scroll restored on close; reopening starts with an empty search and the full catalog  — {"unlocked":"","value":"","rows":30}
+PASS  [V3] overlay (phone register): one overlay, heading "VIEW ALL COMPOUNDS & PRICES" (no count), full catalog of 30 alphabetically, no thumbnails  — VIEW ALL COMPOUNDS & PRICES
+PASS  [V3] overlay (phone register): search field labelled, placeholder "Search compounds...", focus on close (no keyboard raised), page scroll locked
+PASS  [V3] overlay (phone register): no hidden product, deactivated strength, BAC Water, stock or SKU shown
+PASS  [V3] overlay (phone register): full name, partial name, alternate name and CAS all match  — bpc-157 | glow-blend | cjc-1295-ipamorelin-blend | 5-amino-1mq
+PASS  [V3] overlay (phone register): filters the COMPLETE catalog — "e" matches 15 (more than the autocomplete's 8), still alphabetical  — 15
+PASS  [V3] overlay (phone register): every matched row has its strengths and prices exactly as the catalog
+PASS  [V3] overlay (phone register): no results → "No matching compounds found." (announced), search and clear still there  — {"msg":"No matching compounds found.","role":"status","input":true,"clear":true}
+PASS  [V3] overlay (phone register): clearing restores the full catalog
+PASS  [V3] overlay (phone register): the list scrolls on its own; header, search and CREATE YOUR FREE ACCOUNT stay on screen; no horizontal scroll  — {"scrolled":true,"header":true,"search":true,"cta":true,"overflow":false}
+PASS  [V3] overlay (phone register): Tab stays inside the dialog; thin hairline border, gold-ink icon  — {"box":"#e3e5e9","icon":"#82673b"}
+PASS  [V3] overlay (phone register): with the keyboard open (emulated 420px viewport) close, search and CTA stay reachable and rows remain browsable  — {"close":true,"input":true,"cta":true,"rowsVisible":2}
+PASS  [V3] overlay (phone register): page scroll restored on close; reopening starts with an empty search and the full catalog  — {"unlocked":"","value":"","rows":30}
+PASS  [V3] Coming Soon (desktop, with a date): no border, no tinted background, no padding/shape — straight on the panel  — rgba(0, 0, 0, 0) · 0px,0px,0px,0px
+PASS  [V3] Coming Soon (desktop, with a date): gold dot and gold-ink "Coming Soon" kept
+PASS  [V3] Coming Soon (desktop, with a date): text ≥ 4.5:1 on the actual panel (#f8f8f9)  — #82673b on #f8f8f9 → 5.01:1
+PASS  [V3] Coming Soon (desktop, with a date): date on its own line  — Estimated availability: December 18, 2027
+PASS  [V3] Coming Soon (desktop, with a date): larger COMING SOON button unchanged and disabled  — {"text":"COMING SOON","disabled":true}
+PASS  [V3] Coming Soon (desktop, without a date): no border, no tinted background, no padding/shape — straight on the panel  — rgba(0, 0, 0, 0) · 0px,0px,0px,0px
+PASS  [V3] Coming Soon (desktop, without a date): gold dot and gold-ink "Coming Soon" kept
+PASS  [V3] Coming Soon (desktop, without a date): text ≥ 4.5:1 on the actual panel (#f8f8f9)  — #82673b on #f8f8f9 → 5.01:1
+PASS  [V3] Coming Soon (desktop, without a date): no date and no empty label  — none
+PASS  [V3] Coming Soon (desktop, without a date): larger COMING SOON button unchanged and disabled  — {"text":"COMING SOON","disabled":true}
+PASS  [V3] Coming Soon (phone, with a date): no border, no tinted background, no padding/shape — straight on the panel  — rgba(0, 0, 0, 0) · 0px,0px,0px,0px
+PASS  [V3] Coming Soon (phone, with a date): gold dot and gold-ink "Coming Soon" kept
+PASS  [V3] Coming Soon (phone, with a date): text ≥ 4.5:1 on the actual panel (#f8f8f9)  — #82673b on #f8f8f9 → 5.01:1
+PASS  [V3] Coming Soon (phone, with a date): date on its own line  — Estimated availability: December 18, 2027
+PASS  [V3] Coming Soon (phone, with a date): larger COMING SOON button unchanged and disabled  — {"text":"COMING SOON","disabled":true}
+PASS  [V3] Coming Soon (phone, without a date): no border, no tinted background, no padding/shape — straight on the panel  — rgba(0, 0, 0, 0) · 0px,0px,0px,0px
+PASS  [V3] Coming Soon (phone, without a date): gold dot and gold-ink "Coming Soon" kept
+PASS  [V3] Coming Soon (phone, without a date): text ≥ 4.5:1 on the actual panel (#f8f8f9)  — #82673b on #f8f8f9 → 5.01:1
+PASS  [V3] Coming Soon (phone, without a date): no date and no empty label  — none
+PASS  [V3] Coming Soon (phone, without a date): larger COMING SOON button unchanged and disabled  — {"text":"COMING SOON","disabled":true}
+PASS  [V3] other availability states unchanged (KPV back to its own status shows no Coming Soon indicator)  — in_stock
+PASS  [V3] responsive 360px signed out: no horizontal scroll on /, /register, /about  — header 133px
+PASS  [V3] responsive 360px signed in: no horizontal scroll on /, /about  — header 133px
+PASS  [V3] responsive 390px signed out: no horizontal scroll on /, /register, /about  — header 133px
+PASS  [V3] responsive 390px signed in: no horizontal scroll on /, /about  — header 133px
+PASS  [V3] responsive 430px signed out: no horizontal scroll on /, /register, /about  — header 133px
+PASS  [V3] responsive 430px signed in: no horizontal scroll on /, /about  — header 133px
+PASS  [V3] responsive 768px signed out: no horizontal scroll on /, /register, /about  — header 146px
+PASS  [V3] responsive 768px signed in: no horizontal scroll on /, /about  — header 146px
+PASS  [V3] responsive 1024px signed out: no horizontal scroll on /, /register, /about  — header 146px
+PASS  [V3] responsive 1024px signed in: no horizontal scroll on /, /about  — header 146px
+PASS  [V3] responsive 1279px signed out: no horizontal scroll on /, /register, /about  — header 146px
+PASS  [V3] responsive 1279px signed in: no horizontal scroll on /, /about  — header 146px
+PASS  [V3] responsive 1280px signed out: no horizontal scroll on /, /register, /about  — header 87px
+PASS  [V3] responsive 1280px signed in: no horizontal scroll on /, /about  — header 87px
+PASS  [V3] responsive 1366px signed out: no horizontal scroll on /, /register, /about  — header 87px
+PASS  [V3] responsive 1366px signed in: no horizontal scroll on /, /about  — header 87px
+PASS  [V3] responsive 1440px signed out: no horizontal scroll on /, /register, /about  — header 87px
+PASS  [V3] responsive 1440px signed in: no horizontal scroll on /, /about  — header 87px
+
+MEASUREMENTS
+  desktop placeholder room 154px: "COMPOUNDS & PRICES" 149px (5px spare), "SEARCH COMPOUNDS" 143px
+  register invitation text (--muted): #6a7075 on #ffffff → 5.02:1
+  register invitation button (navy on page): #132544 on #ffffff → 15.26:1
+  Coming Soon text (--gold-ink, no tint): #82673b on #f8f8f9 (purchase panel) → 5.01:1
+
+[V3] 182 passed, 0 failed (182 checks)

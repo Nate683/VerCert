@@ -1,0 +1,45 @@
+PASS  [UI] desktop: Open scrolls the SKU panel to the top of the viewport  — panel top 11.6px
+PASS  [UI] desktop: focus moves to the panel (keyboard / screen reader)
+PASS  [UI] desktop: ?strength= is set for refresh
+PASS  [UI] desktop: typing in search doesn't scroll  — 0 → 0
+PASS  [UI] desktop: changing the filter doesn't scroll  — panel may reflow, no programmatic scroll
+PASS  [UI] desktop: submitting an adjustment doesn't scroll  — 3970 → 3970
+PASS  [UI] desktop: opening the same SKU again scrolls to it again  — 11.6px
+PASS  [UI] desktop: after refresh the selected SKU is kept and scrolled into view  — 11.6px
+PASS  [UI] desktop: with a 64px sticky header the panel lands just below it  — 75.6px
+PASS  [UI] desktop: with reduced motion the jump is immediate  — 2127 → 4010 / 4010
+PASS  [UI] mobile: Open scrolls the SKU panel to the top of the viewport  — panel top 12.3px
+PASS  [UI] mobile: focus moves to the panel (keyboard / screen reader)
+PASS  [UI] mobile: ?strength= is set for refresh
+PASS  [UI] mobile: typing in search doesn't scroll  — 290 → 290
+PASS  [UI] mobile: changing the filter doesn't scroll  — panel may reflow, no programmatic scroll
+PASS  [UI] mobile: submitting an adjustment doesn't scroll  — 5063 → 5063
+PASS  [UI] mobile: opening the same SKU again scrolls to it again  — 12.3px
+PASS  [UI] mobile: after refresh the selected SKU is kept and scrolled into view  — 12.3px
+PASS  [UI] mobile: with a 64px sticky header the panel lands just below it  — 76.3px
+PASS  [UI] mobile: with reduced motion the jump is immediate  — 2738 → 4765 / 4765
+PASS  [UI] Stock: lots table shows the quarantined reconciliation lot
+PASS  [UI] Stock: receive a lot in the browser  — Received into new lot LOT-00001 (pending — not sellable until approved).
+PASS  [UI] Stock: approving an untested lot asks for a justification
+PASS  [UI] D4 (browser): approving without a VeriCert lot number is blocked, with the reason shown
+PASS  [UI] Stock: lot received and approved in the browser → sellable
+PASS  [UI] Orders: no Mark Paid / Bulk Mark Paid button anywhere
+PASS  [UI] Orders: search by order number narrows to that order
+PASS  [UI] Order detail: customer, payment record, lines and history shown
+PASS  [UI] Confirm payment: button disabled until a reference is entered and the attestation ticked
+PASS  [UI] Confirm payment (browser): stored with reference and administrator; stock allocated
+PASS  [UI] Order detail: the lot the order was filled from is shown
+PASS  [UI] Reservations tab renders with the sweep heartbeat
+PASS  [UI] Payments tab: only Zelle and bank transfer offered; warning that no provider is connected  — bank_transfer,zelle
+PASS  [UI] no client-side errors on the executive pages
+PASS  [UI] /office: Orders and Reservations tabs work for the office account
+PASS  [UI] checkout desktop: only the offered methods are shown (bank transfer, Zelle)  — bank_transfer,zelle
+PASS  [UI] checkout desktop: no card or bank-account fields exist
+PASS  [UI] checkout desktop: Zelle order placed, one order despite a double click  — http://localhost:3300/order/VC-JFYXD2 orders +1 
+PASS  [UI] checkout desktop: order page shows Zelle instructions, not bank details
+PASS  [UI] checkout mobile: only the offered methods are shown (bank transfer, Zelle)  — bank_transfer,zelle
+PASS  [UI] checkout mobile: no card or bank-account fields exist
+PASS  [UI] checkout mobile: Zelle order placed, one order despite a double click  — http://localhost:3300/order/VC-S35MKY orders +1 
+PASS  [UI] checkout mobile: order page shows Zelle instructions, not bank details
+
+[UI] 43 passed, 0 failed (43 checks)

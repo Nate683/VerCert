@@ -148,8 +148,12 @@ r9 = (await get(id9)).record;
 check("IDENTITY: acknowledging findings does not clear an identity conflict", errs(r9).includes("identity_strength") && (await act(id9, "approve")).status === 422);
 res = await act(id9, "resolve_identity", { reason: "", payload: { code: "identity_strength", resolution: "extraction_incorrect" } });
 check("IDENTITY: resolving needs an explanation", res.status === 400);
+// Remediation final corrections (owner Section 3, 2026-12-17): a GENUINE printed-strength conflict can no longer be
+// cleared by a documented association — it was the server-side bypass found in t-coa-strength.mjs. The former check here
+// ("an explained resolution clears exactly that finding") asserted the bypass; it now asserts the owner's rule. Explained
+// resolutions still clear identity findings where they remain legitimate: the lot association at RETEST below.
 res = await act(id9, "resolve_identity", { reason: "The PDF label claim belongs to the 10 mg; this record is wrong", payload: { code: "identity_strength", resolution: "documented_association" } });
-check("IDENTITY: an explained resolution clears exactly that finding (audited)", res.status === 200 && !errs(res.data.record).includes("identity_strength"));
+check("IDENTITY: a documented association can't clear a genuine strength conflict (owner Section 3)", res.status === 400 && errs((await get(id9)).record).includes("identity_strength") && (await act(id9, "approve")).status === 422, `${res.status}`);
 await api(`/api/executive/certificates/${id9}`, { method: "DELETE", cookie: COMMAND }); // tidy: unpublished, no reason needed
 
 // =============================================================== RETEST + FAILED ALERT (before publication)
@@ -287,9 +291,13 @@ await edit(id3, { purityResult: "99.1 %" }); // a hand-entered value
 res = await act(id3, "reextract");
 let r3 = res.data.record;
 check("RE-EXTRACT: a hand-entered value is kept", res.status === 200 && r3.purityResult === "99.1 %");
-check("RE-EXTRACT: the differing extracted value is listed as a discrepancy with its source", r3.extraction.discrepancies.some((d) => d.field === "purityResult" && d.extracted === "99.10%" && /Purity/.test(d.source)));
-check("RE-EXTRACT: the discrepancy needs a decision (advisory) before approval", r3.issues.some((i) => i.code === "extraction_discrepancy_purityResult"));
-res = await act(id3, "accept_extracted", { payload: { fields: ["purityResult"] } });
+// Remediation (2026-12-17): purity is structured (purityData measurements; purityResult is the legacy summary kept in
+// step), so the discrepancy is itemised on "purityData". Same requirements as before — listed with the printed value and
+// its source, an advisory decision before approval, replaced only on explicit acceptance; only the field name changed.
+const PF = "purityData";
+check("RE-EXTRACT: the differing extracted value is listed as a discrepancy with its source", r3.extraction.discrepancies.some((d) => d.field === PF && d.extracted === "99.10%" && /Purity/.test(d.source)), JSON.stringify(r3.extraction.discrepancies.map((d) => [d.field, d.extracted, d.source])));
+check("RE-EXTRACT: the discrepancy needs a decision (advisory) before approval", r3.issues.some((i) => i.code === `extraction_discrepancy_${PF}`), r3.issues.map((i) => i.code).join(","));
+res = await act(id3, "accept_extracted", { payload: { fields: [PF] } });
 check("ACCEPT EXTRACTED: replaces the hand-entered value only on explicit choice", res.status === 200 && res.data.record.purityResult === "99.10%" && !res.data.record.extraction.discrepancies.length);
 // Re-extract on a PUBLISHED report never changes the public version.
 const before2 = (await search(L2)).groups[0].current.reports[0];

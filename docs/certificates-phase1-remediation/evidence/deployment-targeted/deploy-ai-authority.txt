@@ -1,0 +1,26 @@
+PASS  [AI-AUTH] SETUP: the fixture uploads (201)  — {"record":{"id":"eea0043e-1fb0-4304-bf11-6181f026a95f","lotNumber":"AU-43D8-LOT","productSlug":"kpv","compoundName":"KPV","sizeLabel":null,"strengthId":null,"sku":null,"inventoryLot":null,"laboratoryI
+PASS  [AI-AUTH] SENT: the server really used the AI path (one request to the local mock; report method 'ai', model 'mock-model')  — 1 ai mock-model
+PASS  [AI-AUTH] SENT: only to the local mock, with the dummy key (never a real key)  — /v1/messages?beta=true
+PASS  [AI-AUTH] SENT: the document's extracted TEXT only — one text message, no PDF bytes, no image or document blocks  — string
+PASS  [AI-AUTH] SENT: the system prompt tells the model the document is data, not instructions
+PASS  [AI-AUTH] SENT: structured output (JSON schema) with no approval/publication/release fields in the schema
+PASS  [AI-AUTH] SENT: the model and settings as documented (default claude-opus-5-5, effort medium, max_tokens 16000)  — claude-opus-5-5 16000 medium
+PASS  [AI-AUTH] SENT: server-side fallback requested (anthropic-beta header server-side-fallback-2026-07-01; body fallbacks 'default')  — beta="server-side-fallback-2026-07-01" fallbacks="default"
+PASS  [AI-AUTH] NO APPROVAL: still 'needs review' / 'pending', never approved  — needs_review pending
+PASS  [AI-AUTH] NO PUBLICATION: hidden, never published
+PASS  [AI-AUTH] NO INVENTORY RELEASE: every inventory lot unchanged; no lot-certificate alert changed; nothing published anywhere
+PASS  [AI-AUTH] NO LINK CONFIRMATION: the printed link is recorded but NOT confirmed  — https://verify.harbor-lab.example/r/AU-43D8 null
+PASS  [AI-AUTH] NO FALSE PASS: the laboratory's printed failure stays a failure (the AI's 'Pass' is rejected as not in the document)  — {"id":"endotoxins","key":"endotoxins","name":"Bacterial endotoxins","page":1,"unit":null,"limit":null,"method":"LAL","origin":"extracted","result":"Fail – 12.5 EU/mg","sample":null,"source":"Bacterial Endotoxins | LAL | Fail – 12.5 EU/mg","status":"failed","numeric":null,"category":"microbiological"
+PASS  [AI-AUTH] NO INVENTED FINDING: the AI's 'Sterility Pass' (not tested) is rejected
+PASS  [AI-AUTH] NO ACKNOWLEDGMENT: the failed finding is not acknowledged  — null
+PASS  [AI-AUTH] NO INVENTED VALUES: the AI's quantity '10.40 mg' and appearance are rejected; the printed 9.10 mg stands  — ["9.10 mg"]
+PASS  [AI-AUTH] NO CONFLICT RESOLUTION: the printed 20 mg is kept (AI's '10 mg' rejected) and the strength conflict is an open error  — 20 mg error:missing_laboratoryId,warning:missing_testedOn,error:identity_strength,advisory:oos_quantity,advisory:test_failed_endotoxins,error:verification_link_address,warning:extraction_rejected,warning:extraction_rejected,warning:extraction_rejected,warning:extraction_rejected,warning:extraction_m
+PASS  [AI-AUTH] NO QUALITY ACCEPTANCE: the 9.10 mg of 10 mg underfill is not accepted (internal criteria not passed)  — "key":"quantity","label":"Measured quantity","status":"failed","detail":"1 result is below the minimum — measurement: 9.10 mg = 91% of 10 mg — below the 100% minimum. (required ≥ 100% of the labeled quantity; no maxi
+PASS  [AI-AUTH] HUMAN GATE: approval by an administrator is still refused while the conflict and failures are open  — 422 This record can't be approved yet.
+PASS  [AI-AUTH] HUMAN GATE: publication is refused  — 409
+PASS  [AI-AUTH] RE-EXTRACT with AI: a second AI request was made (no other provider)  — 2
+PASS  [AI-AUTH] RE-EXTRACT with AI: still pending / hidden / unpublished / link unconfirmed  — 200 pending hidden null
+PASS  [AI-AUTH] RE-EXTRACT with AI: the strength conflict is still an open error (not resolved by re-extraction)  — found=20 mg notes=["Strength: the label rules read \"20 mg\"; AI proposed \"10 mg\" — the rules' reading is kept for the identity check. Check the PDF.","Strength \"20 mg\" isn't one of KPV's strengths (10mg); choose t issues=error:missing_laboratoryId,warning:missing_testedOn,error:identity_strengt
+PASS  [AI-AUTH] PRIVACY: nothing was published (local DB)
+
+[AI-AUTH] 24 passed, 0 failed (24 checks)

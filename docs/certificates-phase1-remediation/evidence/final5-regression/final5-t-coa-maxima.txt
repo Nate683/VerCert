@@ -1,0 +1,61 @@
+PASS  [MAXIMA] SETUP: five representative records uploaded (A, K1, K2, S, B)  — kpv/10mg kpv/10mg kpv/10mg bpc-157/10mg cjc-1295-ipamorelin-blend/null
+----- DRY RUN OUTPUT (1) -----
+database host: db.demo.invalid
+
+BEFORE
+  coa_records: 5 total (0 test), 0 published (non-test); legacy single purity values: 5, legacy single quantity values: 5
+  new coa_records columns present: 3/3; coa_laboratories.date_order present: true; tables: coa_test_definitions present, coa_test_aliases present
+  remediation data recorded: {"coa_records.purity_data":5,"coa_records.quantity_data":5,"coa_records.removed_items":0,"coa_laboratories.date_order":0,"coa_test_definitions":0,"coa_test_aliases":0}
+  acceptance criteria: *: applies true, purity ≥ 99.0, quantity 100–120% (legacy-fixture); kpv: applies true, purity ≥ 99.5, quantity 100–125% (legacy-fixture)
+  legacy single quantity on a BLEND strength (left as is, flagged for review in the app): Blue Cap cjc-1295-ipamorelin-blend 5mg / 5mg "CJC-1295 (No DAC): 11.98 mg · Ipamorelin: 18.79 mg"
+
+Plan:
+  1. coa_records: add 0 column(s) (nullable, no default): none
+  2. coa_laboratories: date_order already present
+  3. tables: coa_test_definitions (exists), coa_test_aliases (exists)
+  4. quantity policy (owner, Section 11): default criterion maximum 120 → none (NULL)
+  Product-specific criteria holding a maximum (NOT changed — owner review): kpv 100–125%
+  Legacy records converted: NONE. Records published/approved/hidden: NONE. Inventory, orders, vc_lot_update, lot_certificate_alerts: NOT touched.
+
+Maximum-quantity review (owner Decision 3: minimum 100%, no maximum) — READ-ONLY listing
+  1. default maximum: 120%
+  2. product-specific maximums: kpv 100–125% (set by legacy-fixture)
+  3. affected products and strengths:
+     under the default maximum (43 product(s)): 5-amino-1mq [50mg 5-AMINO-1MQ-50MG]; ahk-cu [50mg AHK-CU-50MG]; aod-9604 [5mg AOD-9604-5MG]; ara-290 [10mg ARA-290-10MG]; bac-water [10ml BAC-WATER-10ML]; bpc-157 [10mg BPC-157-10MG, 20mg BPC-157-20MG (inactive)]; cagrilintide [10mg CAGRILINTIDE-10MG]; cartalax [20mg CARTALAX-20MG]; cjc-1295-ipamorelin-blend [5mg / 5mg CJC-1295-IPAMORELIN-BLEND-5MG/5MG]; cjc-1295-no-dac [10mg CJC-1295-NO-DAC-10MG]; dihexa [10mg DIHEXA-10MG]; dsip [5mg DSIP-5MG]; epithalon [10mg EPITHALON-10MG]; foxo4-dri [10mg FOXO4-DRI-10MG]; ghk-cu [100mg GHK-CU-100MG]; glow-blend [50mg / 10mg / 10mg GLOW-BLEND-50MG/10MG/10MG]; glutathione [1500mg GLUTATHIONE-1500MG]; humanin [10mg HUMANIN-10MG]; igf-1-lr3 [1mg IGF-1-LR3-1MG]; ipamorelin [10mg IPAMORELIN-10MG]; kisspeptin-10 [5mg KISSPEPTIN-10-5MG]; klow-blend [50mg / 10mg / 10mg / 10mg KLOW-BLEND-50MG/10MG/10MG/10MG]; ll-37 [5mg LL-37-5MG]; melanotan-1 [10mg MELANOTAN-1-10MG]; melanotan-2 [10mg MELANOTAN-2-10MG]; mots-c [10mg MOTS-C-10MG]; nad-plus [500mg NAD-PLUS-500MG]; pinealon [10mg PINEALON-10MG]; pt-141 [10mg PT-141-10MG]; selank [11mg SELANK-11MG]; semax [11mg SEMAX-11MG]; semax-selank-blend [20mg SEMAX-SELANK-BLEND-20MG]; sermorelin [10mg SERMORELIN-10MG]; slu-pp-332 [5mg SLU-PP-332-5MG]; ss-31 [10mg SS-31-10MG]; tb-4 [10mg TB-4-10MG]; tb-500 [10mg TB-500-10MG]; tesamorelin [10mg TESAMORELIN-10MG]; thymosin-alpha-1 [10mg THYMOSIN-ALPHA-1-10MG]; vc1s [10mg VC1S-10MG]; vc2t [30mg VC2T-30MG, 60mg VC2T-60MG]; vc3r [10mg VC3R-10MG, 20mg VC3R-20MG]; wolverine-blend [10mg / 10mg WOLVERINE-BLEND-10MG/10MG]
+     under its own maximum: kpv [10mg KPV-10MG]
+  4. proposed changes:
+     default: 120% → none — applied by --apply
+     kpv: 125% → none — PROPOSED, NOT applied by this script; removed only by an administrator in Certificates → Settings → Acceptance criteria after review (minimum 100%, purity ≥ 99.5% and required tests unchanged)
+  5. records requiring administrator review (3):
+     - 0f078e1d-b3a7-4c1f-bd0a-b8fef6cf7786 lot Blue Cap report V260902-51 002 cjc-1295-ipamorelin-blend 5mg / 5mg: 11.98, 18.79 mg above 120% of the smallest labeled amount 5 mg (default maximum 120%)
+     - 52567003-2d67-41b7-9db4-32c8c3ff4493 lot MXK1-2EF8 report MX-2EF8-K1 kpv 10mg: 12.8 mg above 125% of the smallest labeled amount 10 mg (product-specific maximum 125%)
+     - f7b94974-1de0-43db-889b-7f93c2fb9608 lot MXK2-2EF8 report MX-2EF8-K2 kpv 10mg: quantity printed without an mg figure ("103.4% of label") — compare by hand (product-specific maximum 125%)
+
+Dry run: nothing executed. Re-run with --apply.
+
+----- end -----
+PASS  [MAXIMA] M1: the dry run ran against the LOCAL test database and exited 0  — exit 0
+PASS  [MAXIMA] M1: 1. the default maximum (120%) is listed  —   1. default maximum: 120%
+PASS  [MAXIMA] M1: 2. the product-specific maximum (kpv 100–125%) is listed with who set it  —   2. product-specific maximums: kpv 100–125% (set by legacy-fixture)
+PASS  [MAXIMA] M1: 3. affected products with their strengths — kpv under its own maximum, with KPV-10MG
+PASS  [MAXIMA] M1: 3. …and the products under the default maximum, with strengths (bpc-157, the blend)
+PASS  [MAXIMA] M1: 4. proposed: default 120% → none (applied by --apply)
+PASS  [MAXIMA] M1: 4. proposed: kpv 125% → none PROPOSED, NOT applied by this script (Settings, after review); other values unchanged
+PASS  [MAXIMA] M2: K1 (12.80 mg > 125% of 10 mg, product-specific) requires review
+PASS  [MAXIMA] M2: K2 (quantity with no mg figure) requires review — compared by hand
+PASS  [MAXIMA] M2: B blend (11.98 and 18.79 mg > 120% of 5 mg, default) requires review
+PASS  [MAXIMA] M2: Certificate A (11.05–11.32 mg of 10 mg, within 125%) is NOT listed
+PASS  [MAXIMA] M2: BPC-157 10.62 mg of 10 mg (within 120%) is NOT listed
+PASS  [MAXIMA] M3: the dry run wrote nothing (criteria and records byte-identical) and says so
+PASS  [MAXIMA] M4: keeping the legacy maximum unchanged is allowed (the owner may keep it)  — {"criteria":{"productSlug":"kpv","applies":true,"minPurityPercent":99.5,"quantityMinPercent":100,"quantityMaxPercent":125,"requiredTests":["heavy_metals"]}}
+PASS  [MAXIMA] M4: changing it to another maximum (130%) is refused — a maximum can't be set  — Measured quantity has a minimum only (owner policy): a maximum can't be set. A maximum recorded before the policy can be kept unchanged or removed.
+PASS  [MAXIMA] M4: the removal is accepted  — {"criteria":{"productSlug":"kpv","applies":true,"minPurityPercent":99.5,"quantityMinPercent":100,"quantityMaxPercent":null,"requiredTests":["heavy_metals"]}}
+PASS  [MAXIMA] M4: ONLY the maximum changed (applies, minimum purity 99.5, minimum 100%, required tests unchanged)  — {"kBefore":{"applies":true,"mp":"99.5","qmin":"100","qmax":"125","required_tests":["heavy_metals"]},"kAfter":{"applies":true,"mp":"99.5","qmin":"100","qmax":null,"required_tests":["heavy_metals"]}}
+PASS  [MAXIMA] M4: the change is audited (criteria_saved, by the signed-in administrator)
+PASS  [MAXIMA] M4: once removed, the maximum can't be put back  — Measured quantity has a minimum only (owner policy): a maximum can't be set. A maximum recorded before the policy can be kept unchanged or removed.
+PASS  [MAXIMA] M4: the default row is untouched by the product-specific removal
+PASS  [MAXIMA] M5: no product-specific maximum is listed any more
+PASS  [MAXIMA] M5: the KPV records are no longer listed (kpv now has a minimum only); the blend still is (default not yet applied)
+PASS  [MAXIMA] PRIVACY: nothing was published
+
+[MAXIMA] 24 passed, 0 failed (24 checks)

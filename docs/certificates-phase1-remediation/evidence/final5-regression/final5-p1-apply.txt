@@ -1,0 +1,24 @@
+database host: db.demo.invalid
+
+BEFORE
+  coa_records: 0 total (0 test), 0 published (non-test), 0 without a permanent strength
+  new coa_records columns present: 0/7; new coa_lots columns present: 0/11; new coa_revisions columns present: 0/2
+  Phase 1 data in new columns: {}; lots flagged [coa-phase1]: 0
+  fingerprints: records d41d8cd98f00 | lots d41d8cd98f00 | files d41d8cd98f00 | audit d41d8cd98f00 | revisions d41d8cd98f00 | alerts d41d8cd98f00 | labs d41d8cd98f00 | criteria 5753bd4b2b44 | strengths c6f24db141c3 | inventoryLots a0c74775c685 | lotCertAlerts d41d8cd98f00 | orders edeb89badc23 | vcLotUpdate cc566ef70a08
+
+Plan:
+  1. coa_records: add 7 column(s) (nullable, no default): link_confirmed_file_sha TEXT, verification_disabled_at TEXT, verification_disabled_by TEXT, verification_disabled_reason TEXT, entry_kind TEXT, identity_resolutions JSONB, link_confirmed_laboratory_id TEXT
+  2. coa_lots: add 11 column(s) (nullable, no default): strength_id, effective_ordering_at, effective_reason, effective_set_by, effective_set_at, cap_color, cap_swatch, crimp_color, crimp_swatch, metadata_updated_at, metadata_updated_by; index coa_lots_strength
+  2b. coa_revisions: add 2 column(s) (nullable, no default): approved_at TEXT, approved_by TEXT
+  3. CHECK constraints: coa_records_entry_kind_check, coa_lots_cap_swatch_check, coa_lots_crimp_swatch_check, coa_lots_cap_pair_check, coa_lots_crimp_pair_check
+  4. backfill coa_lots.strength_id: 0 lot(s) linked; 0 conflicting lot(s) flagged [coa-phase1] for review
+  Writes to existing columns: only needs_review/review_note of conflicting lots not already flagged. Records published/approved/hidden: NONE.
+  Inventory, orders, vc_lot_update, lot_certificate_alerts: NOT touched.
+
+AFTER
+  coa_records: 0 total (0 test), 0 published (non-test), 0 without a permanent strength
+  new coa_records columns present: 7/7; new coa_lots columns present: 11/11; new coa_revisions columns present: 2/2
+  Phase 1 data in new columns: {"coa_records.link_confirmed_file_sha":0,"coa_records.verification_disabled_at":0,"coa_records.verification_disabled_by":0,"coa_records.verification_disabled_reason":0,"coa_records.entry_kind":0,"coa_records.identity_resolutions":0,"coa_records.link_confirmed_laboratory_id":0,"coa_lots.strength_id":0,"coa_lots.effective_ordering_at":0,"coa_lots.effective_reason":0,"coa_lots.effective_set_by":0,"coa_lots.effective_set_at":0,"coa_lots.cap_color":0,"coa_lots.cap_swatch":0,"coa_lots.crimp_color":0,"coa_lots.crimp_swatch":0,"coa_lots.metadata_updated_at":0,"coa_lots.metadata_updated_by":0,"coa_revisions.approved_at":0,"coa_revisions.approved_by":0}; lots flagged [coa-phase1]: 0
+  fingerprints: records d41d8cd98f00 | lots d41d8cd98f00 | files d41d8cd98f00 | audit d41d8cd98f00 | revisions d41d8cd98f00 | alerts d41d8cd98f00 | labs d41d8cd98f00 | criteria 5753bd4b2b44 | strengths c6f24db141c3 | inventoryLots a0c74775c685 | lotCertAlerts d41d8cd98f00 | orders edeb89badc23 | vcLotUpdate cc566ef70a08
+
+Checks passed: every pre-existing value of every certificate, file, audit, revision, alert, laboratory, criterion, strength, inventory lot, lot alert and order unchanged; vc_lot_update unchanged; 0 lot(s) linked; 0 flagged for review.

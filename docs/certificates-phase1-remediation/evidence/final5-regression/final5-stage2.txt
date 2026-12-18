@@ -1,0 +1,37 @@
+PASS  [S2] adjustments: add +6, remove −2, count to 40 — each recorded, SKU follows the lot  — 44 → 40
+PASS  [S2] adjustments: the response carries the recorded movement and the new stock
+PASS  [S2] validation: all 12 invalid adjustments refused (400)  — 12/12
+PASS  [S2] validation: nothing was recorded by any of them
+PASS  [S2] validation: removing more than is available → 409, nothing changed
+PASS  [S2] duplicate submission: the same adjustment sent twice is recorded once
+PASS  [S2] concurrency: 20 simultaneous +1 adjustments all land (+20 exactly)
+PASS  [S2] concurrency: 25 simultaneous −1 against 21 → exactly 21 succeed, the rest 409, floor at 0
+PASS  [S2] stale count: a correction against an outdated read → 409 stale, nothing changed
+PASS  [S2] movement history: 48 movements form an unbroken chain (each 'before' = the previous 'after')
+PASS  [S2] movement history: every movement has a type, reason, actor and timestamp
+PASS  [S2] movement history: the last movement matches the current SKU total
+PASS  [S2] movement history: append-only (UPDATE and DELETE rejected by the database)
+PASS  [S2] movement history API: newest first, with lot code
+PASS  [S2] thresholds: saved and recorded ('Low-stock threshold 10 → 6')
+PASS  [S2] levels: 6 sellable at threshold 6 → low; 7 → healthy; 0 → zero  — low, healthy, zero
+PASS  [S2] stock never changes a strength's shop status (still In Stock at 0 units)
+PASS  [S2] deactivate / reactivate / rename: stock, lots and history unchanged; id and SKU kept  — 200/200 {"product":{"slug":"vc3r","name":"VC-3R","category":"Lyophilized Peptides","alte
+PASS  [S2] authorization: Stock endpoints refuse signed-out and customer requests  — 4/4
+PASS  [S2] no admin data in public pages (no physical / reserved / threshold / lot codes / cost)
+PASS  [S2] Stock search by SKU narrows to that SKU  — KPV-10MG
+PASS  [S2] Stock search by product name: every product shown matches, including blends that contain it  — semax,semax-selank-blend
+PASS  [S2] clearing the search shows every SKU again
+PASS  [S2] Stock filter 'zero': shows exactly the 46 active SKU(s) at that level  — 46
+PASS  [S2] Stock filter 'low': shows exactly the 0 active SKU(s) at that level  — 0
+PASS  [S2] Stock filter 'healthy': shows exactly the 0 active SKU(s) at that level  — 0
+PASS  [S2] Stock filter 'deactivated': shows the deactivated strengths only  — 1
+PASS  [S2] product totals = the sum of their active strengths' physical counts
+PASS  [S2] B3: ?edit= reopens the product editor after a refresh
+PASS  [S2] B1: typing a duplicate strength (case/space) shows the warning immediately, before saving
+PASS  [S2] B3: Cancel with unsaved changes asks first; dismissing keeps the editor open
+PASS  [S2] B3: reloading with unsaved changes triggers the leave-page prompt
+PASS  [S2] B2: a non-canonical ?strength= is rewritten in place to the strength shown  — ?strength=10mg
+PASS  [S2] B2: …without a reload or a new history entry
+PASS  [S2] B4: Coming Soon badge text meets WCAG AA (≥ 4.5:1, measured on its tinted background)  — 5.01:1
+
+[S2] 35 passed, 0 failed (35 checks)

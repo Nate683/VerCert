@@ -1,0 +1,32 @@
+PASS  [P1-UI] the Certificates section shows the four operations
+PASS  [P1-UI] no automated CHECK LINK / inventory controls anywhere in Certificates
+PASS  [P1-UI] Replace Existing COA asks for the exact report being replaced
+PASS  [P1-UI] Add Historical Lot asks for lot number, effective date and reason
+PASS  [P1-UI] Add Historical Lot: upload stays disabled until its details are complete
+PASS  [P1-UI] historical entry uploaded through the browser opens its editor
+PASS  [P1-UI] the editor shows extracted values with their PDF source passages
+PASS  [P1-UI] a manual correction marks the draft unsaved
+PASS  [P1-UI] re-extraction keeps the hand-entered value and lists the different reading
+PASS  [P1-UI] Confirm Laboratory Link stays disabled until the link is opened
+PASS  [P1-UI] after opening it, the administrator confirms the link (bound to this PDF and report)
+PASS  [P1-UI] failed retest: the laboratory quality alert is shown in the record, before publication
+PASS  [P1-UI] the identity finding offers resolution, not acknowledgment
+PASS  [P1-UI] acknowledging the alert keeps the failed finding as reported
+PASS  [P1-UI] pending correction shown; the published version stays public
+PASS  [P1-UI] the correction preview shows the corrected values
+PASS  [P1-UI] corrected report reviewed and confirmed but NOT approved: Publish correction stays disabled, Approve is offered
+PASS  [P1-UI] after Approve corrected report, the approval (who, when) is shown and Publish correction becomes available
+PASS  [P1-UI] approval alone publishes nothing: the pending correction is still shown as not public
+PASS  [P1-UI] historical preview: placed as a historical lot, not current
+PASS  [P1-UI] the public-layout preview groups both reports of the retested lot under one lot
+PASS  [P1-UI] changing a recorded color requires a reason before saving
+PASS  [P1-UI] custom color saved with its swatch
+PASS  [P1-UI] PDP preview shows findings, statuses kept apart, colors and warnings
+PASS  [P1-UI] synthetic record preview is marked synthetic and private
+PASS  [P1-UI] Withdraw stays disabled until a reason is given
+PASS  [P1-UI] the audit trail records withdrawal, lot colors and confirmation
+PASS  [P1-UI] an ordinary host edit that would break published links is refused, listing them
+PASS  [P1-UI] phone: the operation buttons wrap without horizontal page overflow
+PASS  [P1-UI] no page errors during the session
+
+[P1-UI] 30 passed, 0 failed (30 checks)

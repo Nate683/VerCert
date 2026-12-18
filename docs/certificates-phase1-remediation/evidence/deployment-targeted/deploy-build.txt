@@ -1,0 +1,220 @@
+▲ Next.js 16.3.1 (Turbopack)
+- Environments: .env.local
+✓ Running next.config.ts took 50ms
+
+[guard] BLOCKED telemetry.nextjs.org
+[guard] BLOCKED telemetry.nextjs.org
+  Creating an optimized production build ...
+[guard] BLOCKED telemetry.nextjs.org
+[guard] BLOCKED telemetry.nextjs.org
+[guard] BLOCKED telemetry.nextjs.org
+[guard] BLOCKED telemetry.nextjs.org
+✓ Compiled successfully in 4.4s
+[guard] BLOCKED telemetry.nextjs.org
+  Running TypeScript ...
+[guard] BLOCKED telemetry.nextjs.org
+  Finished TypeScript in 6.6s ...
+[guard] BLOCKED telemetry.nextjs.org
+  Collecting page data using 7 workers ...
+[guard] BLOCKED telemetry.nextjs.org
+[guard] BLOCKED telemetry.nextjs.org
+  Generating static pages using 7 workers (0/17) ...
+  Generating static pages using 7 workers (4/17) 
+[guard] BLOCKED telemetry.nextjs.org
+  Generating static pages using 7 workers (8/17) 
+[guard] BLOCKED 
+  Generating static pages using 7 workers (12/17) 
+✓ Generating static pages using 7 workers (17/17) in 1221ms
+  Finalizing page optimization ...
+[guard] BLOCKED telemetry.nextjs.org
+
+Route (app)
+┌ ƒ /
+├ ƒ /_not-found
+├ ƒ /about
+├ ƒ /account
+├ ƒ /affiliate
+├ ƒ /api/account/address
+├ ƒ /api/account/change-email
+├ ƒ /api/account/change-email/confirm
+├ ƒ /api/account/delete
+├ ƒ /api/account/export
+├ ƒ /api/account/marketing-consent
+├ ƒ /api/account/notifications
+├ ƒ /api/account/password
+├ ƒ /api/account/research-profile
+├ ƒ /api/account/subscriptions/[id]
+├ ƒ /api/auth/forgot-password
+├ ƒ /api/auth/keepalive
+├ ƒ /api/auth/login
+├ ƒ /api/auth/logout
+├ ƒ /api/auth/me
+├ ƒ /api/auth/register
+├ ƒ /api/auth/resend-verification
+├ ƒ /api/auth/reset-password
+├ ƒ /api/auth/sign-in-link
+├ ƒ /api/auth/two-factor/enable
+├ ƒ /api/auth/two-factor/setup
+├ ƒ /api/auth/two-factor/verify
+├ ƒ /api/auth/verify-email
+├ ƒ /api/catalog
+├ ƒ /api/contact
+├ ƒ /api/cron/reservations
+├ ƒ /api/cron/subscriptions
+├ ƒ /api/executive/activity
+├ ƒ /api/executive/affiliates
+├ ƒ /api/executive/affiliates/[id]
+├ ƒ /api/executive/affiliates/[id]/payouts
+├ ƒ /api/executive/affiliates/[id]/regenerate-code
+├ ƒ /api/executive/affiliates/[id]/send-invite
+├ ƒ /api/executive/affiliates/[id]/sign-in-link
+├ ƒ /api/executive/alerts
+├ ƒ /api/executive/announcements
+├ ƒ /api/executive/announcements/[id]
+├ ƒ /api/executive/assistant
+├ ƒ /api/executive/blends
+├ ƒ /api/executive/blends/[strengthId]
+├ ƒ /api/executive/calendar
+├ ƒ /api/executive/calendar/[id]
+├ ƒ /api/executive/certificates
+├ ƒ /api/executive/certificates/[id]
+├ ƒ /api/executive/certificates/[id]/pdf
+├ ƒ /api/executive/certificates/[id]/preview
+├ ƒ /api/executive/certificates/contract
+├ ƒ /api/executive/certificates/settings
+├ ƒ /api/executive/content
+├ ƒ /api/executive/content/upload-image
+├ ƒ /api/executive/customers
+├ ƒ /api/executive/customers/[id]
+├ ƒ /api/executive/documents
+├ ƒ /api/executive/documents/[id]
+├ ƒ /api/executive/email/send
+├ ƒ /api/executive/financials
+├ ƒ /api/executive/funnel
+├ ƒ /api/executive/goals
+├ ƒ /api/executive/goals/[id]
+├ ƒ /api/executive/inline-edit
+├ ƒ /api/executive/intelligence
+├ ƒ /api/executive/inventory
+├ ƒ /api/executive/inventory/[strengthId]
+├ ƒ /api/executive/inventory/[strengthId]/adjustments
+├ ƒ /api/executive/inventory/[strengthId]/lots
+├ ƒ /api/executive/inventory/[strengthId]/threshold
+├ ƒ /api/executive/invite-codes
+├ ƒ /api/executive/invite-codes/[id]
+├ ƒ /api/executive/invite-codes/[id]/resend
+├ ƒ /api/executive/ledger/assets
+├ ƒ /api/executive/ledger/assets/[id]
+├ ƒ /api/executive/ledger/cogs
+├ ƒ /api/executive/ledger/cogs/[id]
+├ ƒ /api/executive/ledger/expenses
+├ ƒ /api/executive/ledger/expenses/[id]
+├ ƒ /api/executive/ledger/liabilities
+├ ƒ /api/executive/ledger/liabilities/[id]
+├ ƒ /api/executive/ledger/owner-transactions
+├ ƒ /api/executive/ledger/owner-transactions/[id]
+├ ƒ /api/executive/ledger/receipts
+├ ƒ /api/executive/ledger/reports
+├ ƒ /api/executive/lot-certificate-alerts
+├ ƒ /api/executive/lot-certificate-alerts/[id]
+├ ƒ /api/executive/lots/[lotId]
+├ ƒ /api/executive/lots/[lotId]/split
+├ ƒ /api/executive/newsletter
+├ ƒ /api/executive/newsletter/[id]/unsubscribe
+├ ƒ /api/executive/notifications
+├ ƒ /api/executive/orders
+├ ƒ /api/executive/orders/[id]
+├ ƒ /api/executive/orders/[id]/cancel
+├ ƒ /api/executive/orders/[id]/confirm-payment
+├ ƒ /api/executive/orders/[id]/reallocate
+├ ƒ /api/executive/orders/[id]/refund
+├ ƒ /api/executive/orders/[id]/return
+├ ƒ /api/executive/orders/[id]/review
+├ ƒ /api/executive/orders/[id]/status
+├ ƒ /api/executive/orders/[id]/void-payment
+├ ƒ /api/executive/overview
+├ ƒ /api/executive/payment-methods
+├ ƒ /api/executive/payments/simulate
+├ ƒ /api/executive/products
+├ ƒ /api/executive/products/[slug]
+├ ƒ /api/executive/products/[slug]/gallery
+├ ƒ /api/executive/products/[slug]/image
+├ ƒ /api/executive/products/[slug]/image/upload
+├ ƒ /api/executive/products/[slug]/strengths/[id]/image
+├ ƒ /api/executive/promotions
+├ ƒ /api/executive/promotions/[id]
+├ ƒ /api/executive/reservations
+├ ƒ /api/executive/reservations/[id]/release
+├ ƒ /api/executive/segments
+├ ƒ /api/executive/sms/send
+├ ƒ /api/executive/subscriptions
+├ ƒ /api/executive/templates
+├ ƒ /api/executive/templates/[id]
+├ ƒ /api/hq/announcements
+├ ƒ /api/hq/announcements/[id]
+├ ƒ /api/hq/conversations
+├ ƒ /api/hq/directory
+├ ƒ /api/hq/leaderboard
+├ ƒ /api/hq/me
+├ ƒ /api/hq/members
+├ ƒ /api/hq/messages
+├ ƒ /api/hq/messages/[id]
+├ ƒ /api/hq/resources
+├ ƒ /api/hq/resources/[id]
+├ ƒ /api/hq/settings
+├ ƒ /api/orders
+├ ƒ /api/orders/[reference]/status
+├ ƒ /api/orders/lookup
+├ ƒ /api/partner/acknowledgment
+├ ƒ /api/promo/validate
+├ ƒ /api/public-catalog
+├ ƒ /api/subscribe
+├ ƒ /api/track
+├ ƒ /api/unsubscribe
+├ ƒ /api/verify/certificate/[id]
+├ ƒ /api/verify/search
+├ ƒ /api/webhooks/coinbase
+├ ƒ /api/webhooks/resend
+├ ○ /apple-icon.png
+├ ƒ /cart
+├ ƒ /checkout
+├ ƒ /command
+├ ƒ /contact
+├ ƒ /dashboard-policy
+├ ƒ /executive
+├ ƒ /faq
+├ ƒ /forgot-password
+├ ƒ /how-we-test
+├ ƒ /hq
+├ ○ /icon.svg
+├ ƒ /login
+├ ƒ /lot/[lot]
+├ ƒ /office
+├ ○ /opengraph-image
+├ ƒ /order-status
+├ ƒ /order/[reference]
+├ ƒ /partner
+├ ƒ /partner/start
+├ ƒ /privacy-policy
+├ ƒ /refund-policy
+├ ƒ /register
+├ ƒ /reset-password
+├ ○ /robots.txt
+├ ƒ /shipping-policy
+├ ƒ /shop
+├ ƒ /shop/[slug]
+├ ƒ /signup
+├ ○ /sitemap.xml
+├ ƒ /terms
+├ ƒ /two-factor
+├ ƒ /unsubscribe
+├ ƒ /verify-email
+└ ƒ /verify-email-change
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+[guard] BLOCKED telemetry.nextjs.org

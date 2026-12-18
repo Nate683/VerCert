@@ -1,0 +1,127 @@
+PASS  migration: 34 reconciliation lots, all quarantined, none approved  — {"lots":34,"quarantined":34,"approved":0}
+PASS  migration: sellable = 0 while only the reconciliation lot exists
+PASS  migration: SKU physical = reconciliation lot physical  — 94 vs 94
+PASS  migration: Stage 2 refunded-paid order mapped to refunded/cancelled
+PASS  migration: shipped order keeps status shipped
+PASS  FIFO excludes a pending (unapproved) lot  — P0003 Not enough sellable stock of TB-500-10MG for order VC-T5BC286 (needs 1, 0 available in approved lots).
+PASS  a quarantined lot is excluded
+PASS  D4: a lot without a VeriCert lot number can't be approved, even after passing testing  — P0004 A lot can't be approved without a VeriCert lot number. Enter the VeriCert lot number first.
+PASS  D4: …and it stays unapproved (still quarantined)
+PASS  approving an untested lot without a justification is refused  — P0004 Approving a lot that has not passed testing (or the reconciliation/returns lot) needs a written justification of at least 10 characters.
+PASS  a lot that failed testing can never be approved  — P0004 A lot that failed testing can't be approved.
+PASS  a rejected lot is excluded
+PASS  Phase 5: the reconciliation lot can never be released (refused before the justification check)  — P0004 Lot RECON-TB-500-10MG can't be released: it is a reconciliation lot (recorded quantities never received as a real lot). Receive the stock into a lot with its VeriCert lot number.
+PASS  Phase 5: …not even with a written justification (refused before the D4 check)  — P0004 Lot RECON-TB-500-10MG can't be released: it is a reconciliation lot (recorded quantities never received as a real lot). Receive the stock into a lot with its VeriCert lot number.
+PASS  FIFO: oldest lot used first, then the next (3 + 2)  — LOT-00002:3,LOT-00003:2
+PASS  reservation: SKU reserved +5, physical unchanged
+PASS  reservation: lot reserved counts updated
+PASS  reservation: sellable reduced by 5
+PASS  reservation: order fulfillment 'reserved', status awaiting_payment, expiry set
+PASS  reservation: one 'reserved' movement per lot with the order id
+PASS  reservation is idempotent (second call reserves nothing)
+PASS  crypto confirm: outcome confirmed  — {"review":null,"outcome":"confirmed"}
+PASS  commit: physical −5 and reserved −5 together
+PASS  commit: payment confirmed, fulfillment allocated, status paid
+PASS  duplicate provider notification ignored
+PASS  second distinct notification for a paid order changes nothing
+PASS  multi-SKU: one short line refuses the whole order  — P0003 Not enough sellable stock of SEMAX-11MG for order VC-TCE6E79 (needs 999, 8 available in approved lots).
+PASS  multi-SKU: nothing reserved on the line that could be filled
+PASS  multi-SKU: no order row left behind
+PASS  concurrency: exactly 6 of 25 concurrent 1-unit orders reserved  — 6 succeeded
+PASS  concurrency: sellable 0, never negative
+PASS  concurrency: every refusal is an insufficient-stock refusal (no deadlock/other error)  — P0003
+PASS  concurrency: 8 simultaneous confirmations → one commit  — confirmed,already_confirmed,already_confirmed,already_confirmed,already_confirmed,already_confirmed,already_confirmed,already_confirmed
+PASS  before any sweep: shop availability (vc_sellable) already counts the expired hold as free  — vc_sellable 5, raw 3
+PASS  sweep releases the expired reservation  — released 1
+PASS  sweep marks the order expired
+PASS  sweep is retry-safe (second run releases nothing)
+PASS  sweep writes a heartbeat row per run
+PASS  payment after expiry → late_payment, review, nothing deducted  — {"review":"Payment confirmed after the stock reservation expired. No stock is held: allocate stock now or refund.","outcome":"late_payment"}
+PASS  late payment: payment recorded as confirmed, fulfillment unfulfilled
+PASS  checkout releases expired holds on the strengths it touches  — 1 → 1
+PASS  checkout-released order is marked expired
+PASS  zelle order: nothing reserved at creation
+PASS  zelle: amount mismatch refused → review, still pending, nothing deducted
+PASS  zelle: exact amount confirms and deducts  — {"review":null,"outcome":"confirmed"}
+PASS  zelle: reference, amount, administrator and time stored on the order
+PASS  zelle: confirming clears the earlier mismatch review
+PASS  zelle: audit event carries the reference and amount
+PASS  zelle: the same reference can't confirm a second order (case-insensitive)  — 23505 duplicate key value violates unique constraint "orders_payment_reference"
+PASS  zelle: insufficient stock at confirmation → confirmed payment, review, nothing deducted  — {"review":"Payment confirmed but stock could not be deducted: Not enough sellable stock of SS-31-10MG for order VC-T6C9BD6 (needs 500, 2 available in approved lots).","outcome":"insufficient_stock"}
+PASS  void: restores the units to their lot
+PASS  void: order back to pending, reference cleared
+PASS  void: history keeps the voided reference and who confirmed it
+PASS  void: the freed reference can be used to re-confirm the same order
+PASS  ship: tracking number required  — P0004 Enter the tracking number to mark the order shipped.
+PASS  ship: refused when a lot it was filled from is no longer approved  — P0005 Resolve the open review first: Reallocation needed: lot LOT-00004 is now quarantined.
+PASS  ship: recorded with carrier and tracking
+PASS  void: refused after shipment  — P0005 A confirmation can be voided only before shipment (the order is shipped).
+PASS  cancel: refused after shipment  — P0005 An order that is shipped can no longer be cancelled. Record a return or a refund instead.
+PASS  refund after shipment: no stock restored
+PASS  refund: a second refund is refused  — P0005 This order has already been fully refunded.
+PASS  return restock: unit back into the lot it shipped from
+PASS  return: a repeated submission is recorded once
+PASS  return quarantine: unit goes to the quarantined returns lot (not sellable)
+PASS  return: can't return more than shipped  — P0004 Only 0 unit(s) from lot LOT-00004 are still out on this order.
+PASS  return: all units back → fulfillment returned
+PASS  cancel before payment releases the hold
+PASS  cancel twice restores once
+PASS  cancel after payment restores stock to the lot and flags the refund
+PASS  refund after cancel: no second restore, review cleared
+PASS  refund before fulfillment: cancels and restores stock
+PASS  manual release: reason required  — P0004 A reason is required.
+PASS  manual release: hold released with actor and reason in the movement
+PASS  manual release twice: second is a no-op
+PASS  ACH: initiation → payment processing, not confirmed
+PASS  ACH: no stock allocated while processing (default policy)  — P0005 Stock is allocated only after payment is confirmed (payment is processing).
+PASS  ACH: failed → payment failed
+PASS  ACH: settled → stock deducted
+PASS  ACH: return after shipment → reversed + review, stock NOT restored
+PASS  ACH: duplicate return notification ignored
+PASS  pre-Stage-3 paid order: cancel restores into the quarantined reconciliation lot
+PASS  pre-Stage-3 restore uses the Stage 2 key (never twice)
+PASS  database refuses a SKU total that doesn't match its lots  — 23514 inventory_unreconciled: strength 0b2d0244-c6ad-450d-ab3e-c9d0f259cded is physical 110/reserved 1 but its lots total 109/1
+PASS  database refuses a lot reservation with no allocation behind it  — 23514 inventory_unreconciled: strength 0b2d0244-c6ad-450d-ab3e-c9d0f259cded is physical 109/reserved 1 but its lots total 109/2
+PASS  movement history, order history and lots can't be deleted/edited  — P0001 inventory_movements is append-only: DELETE is not allowed | P0001 order_events is append-only: UPDATE is not allowed | P0001 inventory_lots is append-only: DELETE is not allowed
+PASS  split: SKU total unchanged, units moved into a new pending lot
+PASS  split: repeated submission moves nothing
+PASS  lot count with a stale version is refused  — P0006 This lot changed since you opened it. Reload to see the current count, then try again. Nothing was changed.
+PASS  lot count: lot and SKU both move by the difference
+PASS  lot removal beyond available refused; physical never negative  — P0003 Only 8 available to remove from lot LOT-00009 (physical 8, reserved 0). Nothing was changed.
+PASS  end state: no negative/over-reserved lot, every SKU reconciled
+PASS  end state: every order's legacy status matches payment + fulfillment
+PASS  partial refund: payment 'partially_refunded', refund_amount 5, not marked fully refunded
+PASS  partial refund: no stock change, order still allocated (status paid)
+PASS  partial refund: the same submission twice is recorded once
+PASS  second partial refund: cumulative 15, remaining 5
+PASS  refund beyond what was paid is refused, nothing changed  — P0004 That would refund 25.00 in total, more than the 20.00 paid (15.00 already refunded, 5.00 remaining).
+PASS  completing refund (blank = remaining 5): fully refunded
+PASS  completing refund before shipment cancels and restores stock (+2) exactly once
+PASS  refund history: 3 rows (5, 10, 5), cumulative 5 → 15 → 20
+PASS  no refund after a full refund
+PASS  refund history is append-only
+PASS  shipped order: partial, partial, full refund → no stock change, still shipped
+PASS  reallocation setup: order filled from two lots (3 + 2)
+PASS  D5: quarantining a lot returns the orders it put on hold (so their customers can be told)  — ["02cd2d56-70f9-425c-a9d1-29db606fd1e2"]
+PASS  quarantining a lot puts the unshipped order it filled on hold (review: reallocation needed)
+PASS  reallocation: reason of 10+ characters required
+PASS  reallocation: done; the original allocation is kept as 'restored' with the reason
+PASS  reallocation: replacement allocation(s) from the approved lot of the same strength, linked to the original
+PASS  reallocation: quarantined lot gets its 3 units back, approved lot gives 3, SKU total unchanged
+PASS  reallocation: recorded as reallocated_out + reallocated_in movements with the administrator
+PASS  reallocation: review cleared; the order can ship
+PASS  reallocation refused when every lot is approved
+PASS  order ships after reallocation
+PASS  reallocation without enough approved stock: on hold, nothing moved
+PASS  …and the order stays in review with the reason
+PASS  …and can't be shipped
+PASS  once approved stock arrives, reallocation succeeds and the hold clears
+PASS  reallocation refused after shipment
+PASS  reconciliation lot reduced to 0 by a count; SKU total follows; still quarantined
+PASS  …recorded as a count correction with its reason
+PASS  reconciliation lot emptied by removal ('Not physically received')
+PASS  a lot can be received with a VeriCert lot number and no manufacturer lot
+PASS  …and is not sellable until approved
+PASS  final-corrections end state: every SKU reconciled to its lots
+
+125 passed, 0 failed (125 checks)

@@ -1,0 +1,38 @@
+database host: db.demo.invalid
+
+BEFORE
+  coa_records: 0 total (0 test), 0 published (non-test); legacy single purity values: 0, legacy single quantity values: 0
+  new coa_records columns present: 0/3; coa_laboratories.date_order present: false; tables: coa_test_definitions absent, coa_test_aliases absent
+  remediation data recorded: {"coa_test_definitions":null,"coa_test_aliases":null}
+  acceptance criteria: *: applies true, purity ≥ 99.0, quantity 100–120% (script:coa-verification)
+  legacy single quantity on a BLEND strength (left as is, flagged for review in the app): none
+  fingerprints: records d41d8cd98f00 | lots d41d8cd98f00 | files d41d8cd98f00 | audit d41d8cd98f00 | revisions d41d8cd98f00 | alerts d41d8cd98f00 | labs d41d8cd98f00 | criteria d1e2e5c5b421 | strengths c6f24db141c3 | products 2d0f558d6dd7 | blends 0e46b6aa91fc | inventoryLots a0c74775c685 | lotCertAlerts d41d8cd98f00 | orders edeb89badc23 | vcLotUpdate cc566ef70a08
+
+Plan:
+  1. coa_records: add 3 column(s) (nullable, no default): purity_data JSONB, quantity_data JSONB, removed_items JSONB
+  2. coa_laboratories: add date_order TEXT (nullable) + CHECK MDY/DMY
+  3. tables: coa_test_definitions (create), coa_test_aliases (create)
+  4. quantity policy (owner, Section 11): default criterion maximum 120 → none (NULL)
+  Product-specific criteria holding a maximum (NOT changed — owner review): none
+  Legacy records converted: NONE. Records published/approved/hidden: NONE. Inventory, orders, vc_lot_update, lot_certificate_alerts: NOT touched.
+
+Maximum-quantity review (owner Decision 3: minimum 100%, no maximum) — READ-ONLY listing
+  1. default maximum: 120%
+  2. product-specific maximums: none
+  3. affected products and strengths:
+     under the default maximum (44 product(s)): 5-amino-1mq [50mg 5-AMINO-1MQ-50MG]; ahk-cu [50mg AHK-CU-50MG]; aod-9604 [5mg AOD-9604-5MG]; ara-290 [10mg ARA-290-10MG]; bac-water [10ml BAC-WATER-10ML]; bpc-157 [10mg BPC-157-10MG, 20mg BPC-157-20MG (inactive)]; cagrilintide [10mg CAGRILINTIDE-10MG]; cartalax [20mg CARTALAX-20MG]; cjc-1295-ipamorelin-blend [5mg / 5mg CJC-1295-IPAMORELIN-BLEND-5MG/5MG]; cjc-1295-no-dac [10mg CJC-1295-NO-DAC-10MG]; dihexa [10mg DIHEXA-10MG]; dsip [5mg DSIP-5MG]; epithalon [10mg EPITHALON-10MG]; foxo4-dri [10mg FOXO4-DRI-10MG]; ghk-cu [100mg GHK-CU-100MG]; glow-blend [50mg / 10mg / 10mg GLOW-BLEND-50MG/10MG/10MG]; glutathione [1500mg GLUTATHIONE-1500MG]; humanin [10mg HUMANIN-10MG]; igf-1-lr3 [1mg IGF-1-LR3-1MG]; ipamorelin [10mg IPAMORELIN-10MG]; kisspeptin-10 [5mg KISSPEPTIN-10-5MG]; klow-blend [50mg / 10mg / 10mg / 10mg KLOW-BLEND-50MG/10MG/10MG/10MG]; kpv [10mg KPV-10MG]; ll-37 [5mg LL-37-5MG]; melanotan-1 [10mg MELANOTAN-1-10MG]; melanotan-2 [10mg MELANOTAN-2-10MG]; mots-c [10mg MOTS-C-10MG]; nad-plus [500mg NAD-PLUS-500MG]; pinealon [10mg PINEALON-10MG]; pt-141 [10mg PT-141-10MG]; selank [11mg SELANK-11MG]; semax [11mg SEMAX-11MG]; semax-selank-blend [20mg SEMAX-SELANK-BLEND-20MG]; sermorelin [10mg SERMORELIN-10MG]; slu-pp-332 [5mg SLU-PP-332-5MG]; ss-31 [10mg SS-31-10MG]; tb-4 [10mg TB-4-10MG]; tb-500 [10mg TB-500-10MG]; tesamorelin [10mg TESAMORELIN-10MG]; thymosin-alpha-1 [10mg THYMOSIN-ALPHA-1-10MG]; vc1s [10mg VC1S-10MG]; vc2t [30mg VC2T-30MG, 60mg VC2T-60MG]; vc3r [10mg VC3R-10MG, 20mg VC3R-20MG]; wolverine-blend [10mg / 10mg WOLVERINE-BLEND-10MG/10MG]
+  4. proposed changes:
+     default: 120% → none — applied by --apply
+     product-specific: none
+  5. records requiring administrator review (0):
+     none
+
+AFTER
+  coa_records: 0 total (0 test), 0 published (non-test); legacy single purity values: 0, legacy single quantity values: 0
+  new coa_records columns present: 3/3; coa_laboratories.date_order present: true; tables: coa_test_definitions present, coa_test_aliases present
+  remediation data recorded: {"coa_records.purity_data":0,"coa_records.quantity_data":0,"coa_records.removed_items":0,"coa_laboratories.date_order":0,"coa_test_definitions":0,"coa_test_aliases":0}
+  acceptance criteria: *: applies true, purity ≥ 99.0, quantity 100–none% (script:coa-remediation)
+  legacy single quantity on a BLEND strength (left as is, flagged for review in the app): none
+  fingerprints: records d41d8cd98f00 | lots d41d8cd98f00 | files d41d8cd98f00 | audit d41d8cd98f00 | revisions d41d8cd98f00 | alerts d41d8cd98f00 | labs d41d8cd98f00 | criteria d1e2e5c5b421 | strengths c6f24db141c3 | products 2d0f558d6dd7 | blends 0e46b6aa91fc | inventoryLots a0c74775c685 | lotCertAlerts d41d8cd98f00 | orders edeb89badc23 | vcLotUpdate cc566ef70a08
+
+Checks passed: every pre-existing value of every certificate, lot, file, audit, revision, alert, laboratory, criterion (except the default maximum, removed per the owner's policy), strength, product, blend composition, inventory lot, lot alert and order unchanged; vc_lot_update unchanged; 0 product-specific maximum(s) listed for owner review.

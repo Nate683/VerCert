@@ -15,7 +15,11 @@ import type {
   InventoryStatus,
   Laboratory,
   LotColor,
+  PurityData,
+  QuantityData,
+  RemovedItem,
   ReviewStatus,
+  TestDefinition,
   TestResult,
   VerificationStatus,
   Visibility,
@@ -85,6 +89,10 @@ type RecordRow = {
   entry_kind?: string | null;
   identity_resolutions?: IdentityResolution[] | string | null;
   file_sha?: string | null; // joined from coa_files
+  // Phase 1 Remediation (scripts/coa-remediation.mjs)
+  purity_data?: PurityData | string | null;
+  quantity_data?: QuantityData | string | null;
+  removed_items?: RemovedItem[] | string | null;
 };
 
 const json = <T>(v: T | string | null, fallback: T): T => (v === null ? fallback : typeof v === "string" ? (JSON.parse(v) as T) : v);
@@ -151,6 +159,9 @@ function toRecord(r: RecordRow): CoaRecord {
     verificationDisabledReason: r.verification_disabled_reason ?? null,
     entryKind: (ENTRY_KINDS as readonly string[]).includes(r.entry_kind ?? "") ? (r.entry_kind as EntryKind) : null,
     identityResolutions: json<IdentityResolution[]>(r.identity_resolutions ?? null, []),
+    purityData: json<PurityData | null>(r.purity_data ?? null, null),
+    quantityData: json<QuantityData | null>(r.quantity_data ?? null, null),
+    removedItems: json<RemovedItem[]>(r.removed_items ?? null, []),
   };
 }
 
@@ -210,8 +221,11 @@ const COLUMNS: Record<string, string> = {
   verificationDisabledReason: "verification_disabled_reason",
   entryKind: "entry_kind",
   identityResolutions: "identity_resolutions",
+  purityData: "purity_data",
+  quantityData: "quantity_data",
+  removedItems: "removed_items",
 };
-const JSON_FIELDS = new Set(["testResults", "extraction", "warningsAcknowledged", "identityResolutions"]);
+const JSON_FIELDS = new Set(["testResults", "extraction", "warningsAcknowledged", "identityResolutions", "purityData", "quantityData", "removedItems"]);
 
 export type RecordPatch = Partial<Omit<CoaRecord, "id" | "fileId" | "isTest" | "createdAt" | "createdBy" | "updatedAt" | "updatedBy">>;
 
@@ -672,16 +686,20 @@ export async function getFileMeta(id: string): Promise<StoredFile | null> {
 
 // --- Laboratories --------------------------------------------------------------------------------------------------
 
-type LabRow = { id: string; name: string; verification_hosts: string[] | string; accreditation_note: string | null };
+type LabRow = { id: string; name: string; verification_hosts: string[] | string; accreditation_note: string | null; date_order?: string | null };
 const parseArray = (v: string[] | string): string[] =>
   Array.isArray(v) ? v : v.replace(/^\{|\}$/g, "").split(",").map((s) => s.replace(/^"|"$/g, "")).filter(Boolean);
 
 export async function listLabs(): Promise<Laboratory[]> {
-  const rows = await query<LabRow>("SELECT id, name, verification_hosts, accreditation_note FROM coa_laboratories ORDER BY name");
-  return rows.map((r) => ({ id: r.id, name: r.name, verificationHosts: parseArray(r.verification_hosts), accreditationNote: r.accreditation_note }));
+  const rows = await query<LabRow>("SELECT * FROM coa_laboratories ORDER BY name");
+  return rows.map((r) => ({
+    id: r.id, name: r.name, verificationHosts: parseArray(r.verification_hosts), accreditationNote: r.accreditation_note,
+    dateOrder: r.date_order === "MDY" || r.date_order === "DMY" ? r.date_order : null,
+  }));
 }
 
-export async function saveLab(lab: { id?: string; name: string; verificationHosts: string[]; accreditationNote: string | null }, actor: string): Promise<Laboratory> {
+// dateOrder (Remediation): undefined = leave the stored value as it is (callers from before the remediation).
+export async function saveLab(lab: { id?: string; name: string; verificationHosts: string[]; accreditationNote: string | null; dateOrder?: "MDY" | "DMY" | null }, actor: string): Promise<Laboratory> {
   const id = lab.id ?? randomUUID();
   const now = new Date().toISOString();
   await query(
@@ -691,6 +709,7 @@ export async function saveLab(lab: { id?: string; name: string; verificationHost
        accreditation_note = EXCLUDED.accreditation_note, updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by`,
     [id, lab.name, lab.verificationHosts, lab.accreditationNote, now, actor]
   );
+  if (lab.dateOrder !== undefined) await query("UPDATE coa_laboratories SET date_order = $2 WHERE id = $1", [id, lab.dateOrder]);
   return (await listLabs()).find((l) => l.id === id)!;
 }
 
@@ -738,6 +757,81 @@ export async function saveCriteria(c: AcceptanceCriteria, actor: string): Promis
 export async function deleteCriteria(slug: string): Promise<void> {
   if (slug === "*") return; // the default stays
   await query("DELETE FROM coa_acceptance_criteria WHERE product_slug = $1", [slug]);
+}
+
+// --- Laboratory testing library (Phase 1 Remediation) ----------------------------------------------------------------
+// Built-in definitions live in code (lib/coa/library.ts); administrators add definitions and aliases here. A finding
+// keeps its own name/method/category as recorded, so changing a definition never rewrites a historical finding.
+
+type DefRow = {
+  id: string; name: string; category: string; methods: string[] | string; result_format: string; units: string[] | string;
+  limits: string | null; analyte_mode: boolean; active: boolean; created_at: string; created_by: string; updated_at: string; updated_by: string;
+};
+
+export async function listTestDefinitions(): Promise<(TestDefinition & { createdBy: string; updatedAt: string; updatedBy: string })[]> {
+  const rows = await query<DefRow>("SELECT * FROM coa_test_definitions ORDER BY name");
+  return rows.map((r) => ({
+    id: r.id, name: r.name, category: r.category as TestDefinition["category"], methods: parseArray(r.methods), resultFormat: r.result_format as TestDefinition["resultFormat"],
+    units: parseArray(r.units), limits: r.limits, analyteMode: r.analyte_mode, aliases: [], builtin: false, active: r.active,
+    createdBy: r.created_by, updatedAt: r.updated_at, updatedBy: r.updated_by,
+  }));
+}
+
+export async function saveTestDefinition(def: Omit<TestDefinition, "aliases" | "builtin">, nameKey: string, actor: string): Promise<"created" | "updated"> {
+  const now = new Date().toISOString();
+  const rows = await query<{ inserted: boolean }>(
+    `INSERT INTO coa_test_definitions (id, name, name_key, category, methods, result_format, units, limits, analyte_mode, active, created_at, created_by, updated_at, updated_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $11, $12)
+     ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, name_key = EXCLUDED.name_key, category = EXCLUDED.category, methods = EXCLUDED.methods,
+       result_format = EXCLUDED.result_format, units = EXCLUDED.units, limits = EXCLUDED.limits, analyte_mode = EXCLUDED.analyte_mode,
+       active = EXCLUDED.active, updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by
+     RETURNING (xmax = 0) AS inserted`,
+    [def.id, def.name, nameKey, def.category, def.methods, def.resultFormat, def.units, def.limits, def.analyteMode, def.active, now, actor]
+  );
+  return rows[0]?.inserted === true || String(rows[0]?.inserted) === "t" ? "created" : "updated";
+}
+
+export async function listTestAliases(): Promise<{ aliasKey: string; alias: string; definitionId: string; createdBy: string; createdAt: string }[]> {
+  const rows = await query<{ alias_key: string; alias: string; definition_id: string; created_by: string; created_at: string }>("SELECT * FROM coa_test_aliases ORDER BY alias");
+  return rows.map((r) => ({ aliasKey: r.alias_key, alias: r.alias, definitionId: r.definition_id, createdBy: r.created_by, createdAt: r.created_at }));
+}
+
+export async function addTestAlias(aliasKey: string, alias: string, definitionId: string, actor: string): Promise<void> {
+  await query("INSERT INTO coa_test_aliases (alias_key, alias, definition_id, created_at, created_by) VALUES ($1, $2, $3, $4, $5)", [aliasKey, alias, definitionId, new Date().toISOString(), actor]);
+}
+
+export async function removeTestAlias(aliasKey: string): Promise<boolean> {
+  const rows = await query<{ alias_key: string }>("DELETE FROM coa_test_aliases WHERE alias_key = $1 RETURNING alias_key", [aliasKey]);
+  return rows.length > 0;
+}
+
+// The catalog's structured blend composition of a strength (READ ONLY — Website Refinements Package 1 tables). The
+// authoritative labeled component quantities; certificates never write the catalog.
+export async function blendComposition(strengthId: string): Promise<{ componentSlug: string; name: string; amountMg: number; position: number }[]> {
+  const rows = await query<{ component_slug: string; name: string; amount_mg: string | number; position: number }>(
+    `SELECT b.component_slug, p.name, b.amount_mg, b.position
+       FROM blend_components b JOIN products p ON p.slug = b.component_slug
+      WHERE b.blend_strength_id = $1 ORDER BY b.position`,
+    [strengthId]
+  );
+  return rows.map((r) => ({ componentSlug: r.component_slug, name: r.name, amountMg: Number(r.amount_mg), position: Number(r.position) }));
+}
+
+// Every strength's catalog blend composition at once (READ ONLY), keyed by the blend strength's permanent id.
+export type BlendPart = { componentSlug: string; name: string; amountMg: number; position: number };
+export async function listBlendCompositions(): Promise<Map<string, BlendPart[]>> {
+  const rows = await query<{ blend_strength_id: string; component_slug: string; name: string; amount_mg: string | number; position: number }>(
+    `SELECT b.blend_strength_id, b.component_slug, p.name, b.amount_mg, b.position
+       FROM blend_components b JOIN products p ON p.slug = b.component_slug
+      ORDER BY b.blend_strength_id, b.position`
+  );
+  const out = new Map<string, BlendPart[]>();
+  for (const r of rows) {
+    const list = out.get(r.blend_strength_id) ?? [];
+    list.push({ componentSlug: r.component_slug, name: r.name, amountMg: Number(r.amount_mg), position: Number(r.position) });
+    out.set(r.blend_strength_id, list);
+  }
+  return out;
 }
 
 // --- Audit ---------------------------------------------------------------------------------------------------------

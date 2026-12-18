@@ -1,0 +1,28 @@
+
+C:\Users\NateR\OneDrive\Desktop\VeriCert\scripts\stage3-tests\t-live-signed-out.mjs
+  5:44  warning  Expected an assignment or function call and instead saw an expression  @typescript-eslint/no-unused-expressions
+
+C:\Users\NateR\OneDrive\Desktop\VeriCert\src\app\api\executive\templates\route.ts
+  3:41  warning  'deleteTemplate' is defined but never used  @typescript-eslint/no-unused-vars
+
+C:\Users\NateR\OneDrive\Desktop\VeriCert\src\app\order-status\OrderStatusLookup.tsx
+  31:7  warning  Do not use `window.location.assign()` to navigate to internal Next.js pages. Use `redirect()` in the render phase, or `useRouter().push()` in Client Components' event handlers instead. See: https://nextjs.org/docs/messages/no-location-assign-relative-destination  @next/next/no-location-assign-relative-destination
+
+C:\Users\NateR\OneDrive\Desktop\VeriCert\src\components\executive\AlertsPanel.tsx
+  34:5  warning  Unused eslint-disable directive (no problems were reported from 'react-hooks/set-state-in-effect')
+
+C:\Users\NateR\OneDrive\Desktop\VeriCert\src\components\executive\CustomersPanel.tsx
+  42:5  warning  Unused eslint-disable directive (no problems were reported from 'react-hooks/set-state-in-effect')
+
+C:\Users\NateR\OneDrive\Desktop\VeriCert\src\components\executive\FinancialsPanel.tsx
+  56:12  warning  Unused eslint-disable directive (no problems were reported from '@next/next/no-html-link-for-pages')
+
+C:\Users\NateR\OneDrive\Desktop\VeriCert\src\components\executive\ForecastingPanel.tsx
+  18:5  warning  Unused eslint-disable directive (no problems were reported from 'react-hooks/set-state-in-effect')
+
+C:\Users\NateR\OneDrive\Desktop\VeriCert\src\components\executive\LedgerPanel.tsx
+  284:12  warning  Unused eslint-disable directive (no problems were reported from '@next/next/no-html-link-for-pages')
+
+✖ 8 problems (0 errors, 8 warnings)
+  0 errors and 5 warnings potentially fixable with the `--fix` option.
+

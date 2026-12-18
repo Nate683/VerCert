@@ -1,0 +1,59 @@
+fixtures: A VC2T-30MG (12525779-8513-43c6-acf7-0a2f4df14b8f), B VC2T-60MG, C 5-AMINO-1MQ-50MG (5-Amino-1MQ)
+PASS  [CERTS] Phase 1: choosing a strength in Certificates records its permanent id (and keeps the name)  — {"strength_id":"97472894-3668-4f80-957a-80e930155a74","size_label":"60mg","sku":"VC2T-60MG","approval_status":"pending","public_visibility":"hidden"}
+PASS  [CERTS] Phase 1: recording the id changes nothing in review/approval/publication (still pending, hidden)
+PASS  [CERTS] Phase 1: changing the strength choice updates the id
+PASS  [CERTS] product page (A): certificate block for the selected strength — lot, laboratory, date, report no., purity as printed  — {"present":true,"badge":"99.4% Purity","spec":"99.4%","lot":"VC-T1-2DC386","labs":["Test Analytical Labs 2DC386"],"dates":["October 1, 2026"],"reports":["R-1001-2DC386"],"purity":["99.42%"],"pdf":"/api/verify/certificate/1a3d33a3-ecd3-4637-a9d9-9138af0024a6","lab":"https://lab.example.invalid/records/R-1001-2DC386","history":"View published certificates — VC-2T 30mg"}
+PASS  [CERTS] product page (A): both verification actions — VeriCert-hosted original and the laboratory's own link  — /api/verify/certificate/1a3d33a3-ecd3-4637-a9d9-9138af0024a6 | https://lab.example.invalid/records/R-1001-2DC386
+PASS  [CERTS] product page (A): purity badge and spec row show the certified figure (99.4%)  — 99.4% Purity | 99.4%
+PASS  [CERTS] product page (A): only the shipping lot's report is in the block (V2's is not)
+PASS  [CERTS] product page: no draft/rejected/hidden/deleted/test/revision value anywhere in the page or its data  — clean
+PASS  [CERTS] strength switch → B (no published certificate): no block, no badge, no purity row, no heading, no negative wording  — {"present":false,"badge":null,"spec":null,"coaHeading":false,"negative":false}
+PASS  [CERTS] strength switch: changes in the same render as the strength (URL now names B)  — 60mg
+PASS  [CERTS] strength switch back → A: the full block returns
+PASS  [CERTS] history: the public current/historical view for this product + strength — current = the shipping lot V1, V2 historical  — VC-2T 30mg
+PASS  [CERTS] history dialog: no non-public value
+PASS  [CERTS] phone 390: certificate block present, no horizontal scroll
+PASS  [CERTS] product without any published certificate (aod-9604): no panel, no badge, no heading, no placeholder  — {"present":false,"badge":null,"spec":null,"coaHeading":false,"negative":false}
+PASS  [CERTS] orders placed and paid (local simulation) for A and B  — [{"reference":"VC-KCUN6Z","status":200,"sim":"confirmed"},{"reference":"VC-E6MQ7Y","status":200,"sim":"confirmed"}]
+PASS  [CERTS] allocations: A's order filled from V1 (FIFO), B's from V3  — [{"reference":"VC-KCUN6Z","vericert_lot_number":"VC-T1-2DC386"},{"reference":"VC-E6MQ7Y","vericert_lot_number":"VC-T3-2DC386"}]
+PASS  [CERTS] order detail (A): the fulfilling lot V1, linked to its public certificate view  — {"text":"Lot VC-T1-2DC386","links":["/lot/VC-T1-2DC386"]}
+PASS  [CERTS] order detail: no non-public value
+PASS  [CERTS] order detail (B): lot V3 shown alone — no certificate link, no message  — {"text":"Lot VC-T3-2DC386","links":0}
+PASS  [CERTS] the link's target (/lot/V1) shows the published certificate  — clean
+PASS  [CERTS] order history (account): A's line names lot V1 with a link to its certificate  — {"ref":"VC-KCUN6Z","text":"VC-2T (30mg) · Lot VC-T1-2DC386","links":["/lot/VC-T1-2DC386"]}
+PASS  [CERTS] order history (account): B's line names lot V3 with no link  — {"ref":"VC-E6MQ7Y","text":"VC-2T (60mg) · Lot VC-T3-2DC386","links":[]}
+PASS  [CERTS] order history: orders from before lot tracking show no lot (nothing invented)  — 10 legacy order(s) listed
+PASS  [CERTS] account page: no non-public value
+PASS  [CERTS] FIFO: after V1 sells out, A's block shows V2 (the lot that would ship next) and its purity  — {"lot":"VC-T2-2DC386","badge":"99.1% Purity"}
+PASS  [CERTS] FIFO: history now has V2 current and V1 historical — a past buyer still finds V1 from the product page
+PASS  [CERTS] order records unchanged by viewing (display only)
+PASS  [CERTS] public catalog API: A flagged certified, B carries no flag (no negative)  — [{"label":"30mg","price":{"regularUsd":159.99,"effectiveUsd":159.99},"certified":true},{"label":"60mg","price":{"regularUsd":199.99,"effectiveUsd":199.99}}]
+PASS  [CERTS] public catalog API: the flag is the only certificate fact (no lot, laboratory, report, count, purity)
+PASS  [CERTS] public catalog API: single-strength product C flagged
+PASS  [CERTS] dropdown (signed out): 'Published certificate' on A's strength only  — [{"text":"30mg · $159.99 · PUBLISHED CERTIFICATE","mark":true,"ratio":6.31},{"text":"60mg · $199.99","mark":false,"ratio":null}]
+PASS  [CERTS] dropdown: indicator contrast ≥ 4.5:1 on charcoal  — 6.31
+PASS  [CERTS] View All overlay: 'Published certificate' on A's strength only  — [{"text":"30mg $159.99PUBLISHED CERTIFICATE","mark":true,"ratio":5.31},{"text":"60mg $199.99","mark":false,"ratio":null}]
+PASS  [CERTS] View All overlay: indicator contrast ≥ 4.5:1 on white  — 5.31
+PASS  [CERTS] View All overlay: no negative certificate wording anywhere
+PASS  [CERTS] View All overlay (phone): indicator present, no horizontal scroll
+PASS  [CERTS] shop card naming one strength (C): 'Published certificate'  — {"slug":"5-amino-1mq","mark":true,"text":"5-Amino-1MQ\n\nSMALL MOLECULES\nONLY 5 LEFT\n5-Amino-1MQ\n\n$115.00 / 50mg vial\n\nPUBLISHED CERTIFICATE\n\nSELECT OPTIONS"}
+PASS  [CERTS] shop card for a multi-strength compound (A): nothing (no compound-level claim)
+PASS  [CERTS] shop: the indicator doesn't break the row — prices, buttons and card heights line up with its neighbours  — [{"price":999,"button":1059,"h":550},{"price":999,"button":1059,"h":550},{"price":999,"button":1059,"h":550}]
+PASS  [CERTS] shop: no list purity figure and no negative wording
+PASS  [CERTS] rename: certificate search still finds it, under the strength's NEW name  — 30mg R2D
+PASS  [CERTS] rename: public catalog flag follows the renamed strength  — {"label":"30mg R2D","price":{"regularUsd":159.99,"effectiveUsd":159.99},"certified":true}
+PASS  [CERTS] rename: product page still shows the renamed strength's certificate (lot, report, purity)  — {"lot":"VC-T2-2DC386","badge":"99.1% Purity"}
+PASS  [CERTS] search API (signed out): no non-public report, lot detail or value reachable  — clean
+PASS  [CERTS] certificate PDF API (signed out): every non-public record → 404  — [["draft",404],["rejected",404],["hidden",404],["deleted",404],["test",404],["bDraft",404]]
+PASS  [CERTS] certificate PDF API (signed out): the published one is served
+PASS  [CERTS] lot page for B's lot (signed out): nothing non-public (draft and strength-less records absent)  — R-NOID-2DC386
+PASS  [CERTS] search API (signed in): no non-public report, lot detail or value reachable  — clean
+PASS  [CERTS] certificate PDF API (signed in): every non-public record → 404  — [["draft",404],["rejected",404],["hidden",404],["deleted",404],["test",404],["bDraft",404]]
+PASS  [CERTS] certificate PDF API (signed in): the published one is served
+PASS  [CERTS] lot page for B's lot (signed in): nothing non-public (draft and strength-less records absent)  — R-NOID-2DC386
+PASS  [CERTS] a published record WITHOUT a strength id never attaches to a strength (no name matching): B unflagged
+PASS  [CERTS] signed-in catalog API: no purity figure on any compound (purity is per strength lot, product page only)
+PASS  [CERTS] cleanup: every local test certificate, file, lot row and laboratory removed  — {"records":0,"labs":0}
+PASS  [CERTS] cleanup: the test certificate is no longer reachable
+
+[CERTS] 56 passed, 0 failed (56 checks)

@@ -1,0 +1,52 @@
+PASS  [REM-UI] B: Date issued field holds the Date Released value 2026-09-25
+PASS  [REM-UI] B: the extraction panel lists the printed dates with page references
+PASS  [REM-UI] B: '>99.50%' purity shown as meeting the 99% minimum  — Passed — Chromatographic purity: ">99.50%" (qualified result: > 99.5%, not an exact figure) — meets ≥ 99%. Combined chromatographic purity of the blend — not each component's purity.
+PASS  [REM-UI] B: two catalog components listed with labeled quantities (5 mg each)  — CJC-1295 (No DAC)
+labeled: 5 mg
+FROM THE CATALOG'S BLEND COMPOSITION | Ipamorelin
+labeled: 5 mg
+FROM THE CATALOG'S BLEND COMPOSITION
+PASS  [REM-UI] B: two measurements, one per component
+PASS  [REM-UI] B: combined quantity 11.98 + 18.79 = 30.77 mg, labelled calculated  — Combined measured quantity: 11.98 + 18.79 = 30.77 mg CALCULATED — NOT PRINTED BY THE LABORATORY
+PASS  [REM-UI] B: findings populated automatically and grouped by category  — identity,microbiological,contaminants
+PASS  [REM-UI] B: heavy metals expand to Arsenic, Cadmium, Lead, Mercury  — Arsenic,Cadmium,Lead,Mercury
+PASS  [REM-UI] B: residual solvents expand to 16 analytes  — 16
+PASS  [REM-UI] B: source evidence and page reference are shown for a finding  — PDF: “Heavy Metals | ICP-MS”
+
+ANALYTE NAME
+REPORTED RESULT
+UNIT
+LOQ — LIMIT OF QUANTIFICATION
+LOD — LIMIT OF DETECTION
+LABORATORY ACCEPTANCE LIMIT
+ANALYTE NAME
+REPORTED RESULT
+UNIT
+LOQ — LIMIT OF QUAN
+PASS  [REM-UI] B: the corrected sterility result is kept after re-extraction  — No growth after 14 days (row 2)
+PASS  [REM-UI] B: the PDF's reading is offered for acceptance, with its label
+PASS  [REM-UI] S: single compound — one measurement, KPV 10 mg labeled, passed
+PASS  [REM-UI] A: Date issued 2026-04-11 after the laboratory's month-first order was set
+PASS  [REM-UI] A: three vials listed
+PASS  [REM-UI] K: four catalog components (GHK-Cu 50, BPC-157 10, TB-4 10, KPV 10)  — 4
+PASS  [REM-UI] K: KPV at 9.70 mg (97%) fails although the other components are overfilled  — Failed — Measured quantity: 1 result is below the minimum — KPV: 9.70 mg = 97% of 10 mg — below the 100% minimum. (required ≥ 100% of the labeled quantity; no maximum)
+PASS  [REM-UI] Settings: criteria read 'measured quantity ≥ 100% … (no maximum)'  — Default: purity ≥ 99%, measured quantity ≥ 100% of label (no maximum) | KPV: purity ≥ 99%, measured quantity ≥ 100% of label (no maximum) · legacy maximum 120% kept for owner review (flags, never fails)
+PASS  [REM-UI] Settings: a stored legacy maximum is shown as keep/remove, flagged review-only
+PASS  [REM-UI] Settings: the testing library shows its 7 categories  — 7
+PASS  [REM-UI] Settings: custom test created through the browser
+PASS  [REM-UI] Preview: marked private
+PASS  [REM-UI] Preview: product-page data shows the calculated combined quantity labelled calculated  — Provisional structured data for the Phase 3 product page — not the final customer-facing design.
+
+Current lot Blue Cap
+
+Cap: Not recorded
+Crimp: Not recorded
+
+Report V260902-51 002 · Vanguard Laboratory · tested not stated · issued 2026-09-25DEFAULT REPORT
+
+PDF: open · Independent record: unavailabl
+PASS  [REM-UI] Colors: custom crimp color persists (DB and editor after reload)  — 200 {"cap_color":"Blue","crimp_color":"Seafoam","crimp_swatch":"#8fd9c0"}
+PASS  [REM-UI] Test record: marked TEST DATA, Publish disabled, publication refused by the server  — true 409
+PASS  [REM-UI] no page errors during the session
+
+[REM-UI] 26 passed, 0 failed (26 checks)

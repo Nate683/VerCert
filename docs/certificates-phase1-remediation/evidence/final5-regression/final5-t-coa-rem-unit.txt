@@ -1,0 +1,174 @@
+PASS  [REM-UNIT] B: three pages, text layer, positional lines on every page
+PASS  [REM-UNIT] B: issuedOn (Date Released) = "2026-09-25"  — got "2026-09-25"
+PASS  [REM-UNIT] B: testedOn (not printed → empty, never copied from the issue date) = null  — got null
+PASS  [REM-UNIT] B: labReportId = "V260902-51 002"  — got "V260902-51 002"
+PASS  [REM-UNIT] B: lotNumber = "Blue Cap"  — got "Blue Cap"
+PASS  [REM-UNIT] B: compoundName = "CJC-1295 no DAC/Ipamorelin"  — got "CJC-1295 no DAC/Ipamorelin"
+PASS  [REM-UNIT] B: strength (Amount) = "20 mg"  — got "20 mg"
+PASS  [REM-UNIT] B: purity (as printed) = [">99.50%"]  — got [">99.50%"]
+PASS  [REM-UNIT] B: quantity components (name, printed, page) = [["CJC-1295 no DAC","11.98 mg",1],["Ipamorelin","18.79 mg",1]]  — got [["CJC-1295 no DAC","11.98 mg",1],["Ipamorelin","18.79 mg",1]]
+PASS  [REM-UNIT] B: appearance = null  — got null
+PASS  [REM-UNIT] B: finding identity = {"method":"HPLC-UV/VIS","result":"Pass – Matches Ref. Standard","page":1}  — got {"method":"HPLC-UV/VIS","result":"Pass – Matches Ref. Standard","page":1}
+PASS  [REM-UNIT] B: finding heavy_metals = {"method":"ICP-MS","page":2,"analytes":[["Arsenic","0.01"],["Cadmium","0.01"],["Lead","0.01"],["Mercury","0.005"]]}  — got {"method":"ICP-MS","page":2,"analytes":[["Arsenic","0.01"],["Cadmium","0.01"],["Lead","0.01"],["Mercury","0.005"]]}
+PASS  [REM-UNIT] B: finding endotoxins = {"method":"LAL","result":"<5.00 EU/mg","page":2}  — got {"method":"LAL","result":"<5.00 EU/mg","page":2}
+PASS  [REM-UNIT] B: finding sterility = {"method":"USP 71","result":"No Growth Detected","page":2}  — got {"method":"USP 71","result":"No Growth Detected","page":2}
+PASS  [REM-UNIT] B: finding residual_solvents = {"method":"GC-MS","page":3,"count":16}  — got {"method":"GC-MS","page":3,"count":16}
+PASS  [REM-UNIT] B: finding tfa = {"method":"Ion Chromatography","result":"ND – <0.10%","page":3}  — got {"method":"Ion Chromatography","result":"ND – <0.10%","page":3}
+PASS  [REM-UNIT] B: fentanyl is not on the certificate → not recorded (never invented, never 'not performed')
+PASS  [REM-UNIT] B: bioburden is not on the certificate → not recorded (never invented, never 'not performed')
+PASS  [REM-UNIT] B: chromium is not on the certificate → not recorded (never invented, never 'not performed')
+PASS  [REM-UNIT] B: every finding / analyte keeps its source passage and page
+PASS  [REM-UNIT] B: ND analytes stay 'ND' (never zero, never a pass)
+PASS  [REM-UNIT] B: the LOQ is a detection limit, never the acceptance limit
+PASS  [REM-UNIT] B: the HPLC run identifier and the accreditation number are never results
+PASS  [REM-UNIT] B: TFA by ion chromatography is a TFA finding, not counterion analysis
+PASS  [REM-UNIT] B: Date Released recorded as a date candidate with its label and page
+PASS  [REM-UNIT] B: no rejected value, nothing unrecognised  — []
+PASS  [REM-UNIT] B: engine version recorded
+PASS  [REM-UNIT] B (same-row header variant): report number and release date both read  — {"r":"V260902-51 002","d":"2026-09-25"}
+PASS  [REM-UNIT] A: issuedOn without the laboratory's date order (4/11/2026 is ambiguous → empty) = null  — got null
+PASS  [REM-UNIT] A: the ambiguous date is reported with its reason
+PASS  [REM-UNIT] A: issuedOn with the laboratory's date order MDY = "2026-04-11"  — got "2026-04-11"
+PASS  [REM-UNIT] A: the date-order source is shown on the candidate
+PASS  [REM-UNIT] A: labReportId = "V260211-4 016"  — got "V260211-4 016"
+PASS  [REM-UNIT] A: lotNumber = "LS-KPV102.V.2026"  — got "LS-KPV102.V.2026"
+PASS  [REM-UNIT] A: strength (Amount) = "10 mg"  — got "10 mg"
+PASS  [REM-UNIT] A: purity per vial = [["Vial 1",">99.80%"],["Vial 2",">99.80%"],["Vial 3",">99.80%"]]  — got [["Vial 1",">99.80%"],["Vial 2",">99.80%"],["Vial 3",">99.80%"]]
+PASS  [REM-UNIT] A: quantity per vial = [["Vial 1","11.05 mg"],["Vial 2","11.32 mg"],["Vial 3","11.17 mg"]]  — got [["Vial 1","11.05 mg"],["Vial 2","11.32 mg"],["Vial 3","11.17 mg"]]
+PASS  [REM-UNIT] A: heavy metal analytes = 4  — got 4
+PASS  [REM-UNIT] A: endotoxins result (with its footnote marker) = "Pass – <5.00 EU/mg*"  — got "Pass – <5.00 EU/mg*"
+PASS  [REM-UNIT] A: the endotoxin footnote is attached to that finding
+PASS  [REM-UNIT] A: bioburden (USP 61) — its own finding = "Pass – No Growth Detected"  — got "Pass – No Growth Detected"
+PASS  [REM-UNIT] A: bioburden is never recorded as sterility
+PASS  [REM-UNIT] A: the printed laboratory 'Pass' is the laboratory status
+PASS  [REM-UNIT] dates: "Date Released" → Date Issued; Date Tested read independently  — {"testedOn":"2026-09-20","issuedOn":"2026-09-25"}
+PASS  [REM-UNIT] dates: "Release Date" → Date Issued; Date Tested read independently  — {"testedOn":"2026-09-20","issuedOn":"2026-09-25"}
+PASS  [REM-UNIT] dates: "Date Issued" → Date Issued; Date Tested read independently  — {"testedOn":"2026-09-20","issuedOn":"2026-09-25"}
+PASS  [REM-UNIT] dates: "Issue Date" → Date Issued; Date Tested read independently  — {"testedOn":"2026-09-20","issuedOn":"2026-09-25"}
+PASS  [REM-UNIT] dates: "Date of Issue" → Date Issued; Date Tested read independently  — {"testedOn":"2026-09-20","issuedOn":"2026-09-25"}
+PASS  [REM-UNIT] dates: "Report Date" → Date Issued; Date Tested read independently  — {"testedOn":"2026-09-20","issuedOn":"2026-09-25"}
+PASS  [REM-UNIT] dates: two different issue dates → conflict for review (field empty, never chosen)  — [{"field":"issue date","value":"2026-09-25 / 2026-09-26","reason":"conflicting issue dates are printed (Date Released: 2026-09-25, page 1; Issue Date: 2026-09-26, page 1) — choose the correct one from the PDF"}]
+PASS  [REM-UNIT] dates: the same date printed twice (two formats) agrees
+PASS  [REM-UNIT] dates: an unambiguous date in the same document establishes the order (labelled)  — [{"field":"testedOn","printed":"3/25/2026","date":"2026-03-25","label":"Date Tested","page":1,"source":"Date Tested: 3/25/2026"},{"field":"issuedOn","printed":"4/11/2026","date":"2026-04-11","label":"Date Released","page":1,"source":"Date Released: 4/11/2026","note":"day/month order established by \"3/25/2026\" on the same document"}]
+PASS  [REM-UNIT] dates: evidence comes only from labelled dates (an unlabelled 'Date Received' 3/26 is ignored; 25/3 → day first)  — {"testedOn":"2026-03-25","issuedOn":"2026-11-04"}
+PASS  [REM-UNIT] dates: two labelled dates establishing different orders establish nothing (ambiguous stays empty)  — {"testedOn":"2026-03-25"}
+PASS  [REM-UNIT] dates: an ambiguous date that can't be the other printed issue date in either order → conflict  — [{"field":"issue date","value":"2026-09-25 / 4/11/2026","reason":"conflicting issue dates are printed (Issue Date: 2026-09-25, page 1; Date Released: 4/11/2026, page 1) — choose the correct one from the PDF"}]
+PASS  [REM-UNIT] dates: an ambiguous date compatible with the unambiguous one → that date  — {"issuedOn":"2026-04-11"}
+PASS  [REM-UNIT] dates: no labelled numeric evidence → ambiguous stays empty
+PASS  [REM-UNIT] dates: a lab's DMY order reads 4/11/2026 as 4 November
+PASS  [REM-UNIT] dates: an unambiguous date is never reinterpreted by the lab's order
+PASS  [REM-UNIT] dates: nothing invented when no date is printed
+PASS  [REM-UNIT] Phase 1 fixture FULL through extractCertificate: every expected field and finding
+PASS  [REM-UNIT] Phase 1 fixture LINES through extractCertificate: every expected field and finding
+PASS  [REM-UNIT] Phase 1 fixture FAILED through extractCertificate: every expected field and finding
+PASS  [REM-UNIT] FULL: single purity / quantity become one measurement each (with their source line)
+PASS  [REM-UNIT] FULL: the purity specification is not a measurement
+PASS  [REM-UNIT] LINES: the stated quantity is not a measurement (not located)
+PASS  [REM-UNIT] library: "Report #" is not a test  — null
+PASS  [REM-UNIT] library: "HPLC Run ID" is not a test  — null
+PASS  [REM-UNIT] library: "Sample" is not a test  — null
+PASS  [REM-UNIT] library: "Lot #" is not a test  — null
+PASS  [REM-UNIT] library: "Amount" is not a test  — null
+PASS  [REM-UNIT] library: "Issued For" is not a test  — null
+PASS  [REM-UNIT] library: "Page 1 of 3" is not a test  — null
+PASS  [REM-UNIT] library: "Analyte" is not a test  — null
+PASS  [REM-UNIT] library: "Date Released" is not a test  — null
+PASS  [REM-UNIT] library: "Bacterial Endotoxins" → endotoxins  — {"id":"endotoxins","dedicated":null,"alias":"bacterial endotoxins"}
+PASS  [REM-UNIT] library: "Endotoxin (LAL)" → endotoxins  — {"id":"endotoxins","dedicated":null,"alias":"endotoxin lal"}
+PASS  [REM-UNIT] library: "Bioburden, USP 61" → bioburden  — {"id":"bioburden","dedicated":null,"alias":"bioburden usp 61"}
+PASS  [REM-UNIT] library: "Sterility" → sterility  — {"id":"sterility","dedicated":null,"alias":"sterility"}
+PASS  [REM-UNIT] library: "Counterion Profile" → counterion_analysis  — {"id":"counterion_analysis","dedicated":null,"alias":"counterion profile"}
+PASS  [REM-UNIT] library: "Trifluoroacetic Acid" → tfa  — {"id":"tfa","dedicated":null,"alias":"trifluoroacetic acid"}
+PASS  [REM-UNIT] library: "Residual Solvents Analysis" → residual_solvents  — {"id":"residual_solvents","dedicated":null,"alias":"residual solvents analysis"}
+PASS  [REM-UNIT] library: "Heavy Metals" → heavy_metals  — {"id":"heavy_metals","dedicated":null,"alias":"heavy metals"}
+PASS  [REM-UNIT] library: "Elemental Impurities" → elemental_impurities  — {"id":"elemental_impurities","dedicated":null,"alias":"elemental impurities"}
+PASS  [REM-UNIT] library: "Peptide Mapping" → peptide_mapping  — {"id":"peptide_mapping","dedicated":null,"alias":"peptide mapping"}
+PASS  [REM-UNIT] library: "Container Closure Integrity" → container_closure_integrity  — {"id":"container_closure_integrity","dedicated":null,"alias":"container closure integrity"}
+PASS  [REM-UNIT] library: "Water Content (Karl Fischer)" → water_content  — {"id":"water_content","dedicated":null,"alias":"water content karl fischer"}
+PASS  [REM-UNIT] library: 'Purity' and 'Quantity' route to the dedicated structures
+PASS  [REM-UNIT] library: every Section 16 item resolves to a definition or a dedicated structure
+PASS  [REM-UNIT] library: built-in ids are unique
+PASS  [REM-UNIT] library: a custom definition is recognised (no code change)
+PASS  [REM-UNIT] library: an administrator alias maps a new printed name to a built-in
+PASS  [REM-UNIT] library: an alias can't take over an existing built-in alias
+PASS  [REM-UNIT] library: a custom definition is extracted from a results table
+PASS  [REM-UNIT] library: an unrecognised results-table row is shown for review, never dropped silently
+PASS  [REM-UNIT] purity: >99.50% meets ≥ 99
+PASS  [REM-UNIT] purity: 99.00% meets ≥ 99
+PASS  [REM-UNIT] purity: 98.90% fails ≥ 99
+PASS  [REM-UNIT] purity: <99.00% fails ≥ 99
+PASS  [REM-UNIT] purity: ≥ 98.5% does not establish ≥ 99 → review
+PASS  [REM-UNIT] purity: > 98.9% does not establish ≥ 99 → review
+PASS  [REM-UNIT] purity: > 99% establishes ≥ 99 (strictly greater)
+PASS  [REM-UNIT] purity: a range 98.9–99.4% straddling the minimum → review
+PASS  [REM-UNIT] purity: a range 99.1–99.4% above the minimum → meets
+PASS  [REM-UNIT] purity: textual 'greater than 99.5%' → meets
+PASS  [REM-UNIT] purity: 'NLT 99.0%' → meets
+PASS  [REM-UNIT] purity: 'see attached' → review (never a figure)
+PASS  [REM-UNIT] purity: a qualified result is never turned into the figure
+PASS  [REM-UNIT] purity: every vial is judged — one vial below fails the record
+PASS  [REM-UNIT] purity: a blend's single purity is labelled combined (not each component's)
+PASS  [REM-UNIT] purity: nothing located → review with 'not located' wording, never 'not performed'
+PASS  [REM-UNIT] purity: the laboratory's printed 'Not tested' → not performed
+PASS  [REM-UNIT] quantity: 10.84 mg of 10 mg (108.4%) meets the 100% minimum
+PASS  [REM-UNIT] quantity: 13.00 mg of 10 mg (130%) — no maximum → passes
+PASS  [REM-UNIT] quantity: above a legacy product maximum (120%) → owner review, NEVER failed  — measurement: 13.00 mg = 130% of 10 mg — meets the 100% minimum; above the product-specific maximum 120% set before the minimum-only policy (owner review — not a failure).
+PASS  [REM-UNIT] quantity: 9.50 mg of 10 mg (95%) → failed
+PASS  [REM-UNIT] quantity: exactly 10.00 mg (100%) → meets
+PASS  [REM-UNIT] quantity: an underfilled vial fails although the average (10.44 mg) is above 100%  — 1 result is below the minimum — Vial 2: 9.10 mg = 91% of 10 mg — below the 100% minimum.
+PASS  [REM-UNIT] quantity: the three representative vials (11.05 / 11.32 / 11.17 of 10 mg) each meet
+PASS  [REM-UNIT] quantity: blend — overfill of one component never offsets underfill of the other  — 1 result is below the minimum — B: 8.00 mg = 80% of 10 mg — below the 100% minimum.
+PASS  [REM-UNIT] quantity: blend — a component with no result → incomplete, review
+PASS  [REM-UNIT] quantity: CJC 20 mg without a catalog composition → missing component quantity, review (no ratio assumed)  — Measured: CJC-1295 no DAC 11.98 mg, Ipamorelin 18.79 mg. The labeled quantity of CJC-1295 no DAC, Ipamorelin isn't established (no catalog composition for this strength, or no strength selected) — no component determination is made, and no ratio is assumed.
+PASS  [REM-UNIT] quantity: the 20 mg label is never compared with one component
+PASS  [REM-UNIT] calc: combined measured quantity (calculated, same sample) = 30.77  — got 30.77
+PASS  [REM-UNIT] quantity: the combined total is labelled calculated
+PASS  [REM-UNIT] quantity: no total across different samples
+PASS  [REM-UNIT] quantity: one calculated total per sample
+PASS  [REM-UNIT] quantity: no total from a qualified result
+PASS  [REM-UNIT] quantity: with the catalog's composition (5 / 5 mg) each component is judged on its own label
+PASS  [REM-UNIT] quantity: a legacy single value on a blend → incomplete, review (never a complete component measurement)
+PASS  [REM-UNIT] quantity: nothing located → 'not located', review — never 'not performed'
+PASS  [REM-UNIT] quantity: the laboratory's printed 'Not performed' → not performed
+PASS  [REM-UNIT] quantity: 'ND' is not a figure → requires interpretation
+PASS  [REM-UNIT] one quantity check even when 'quantity' is also a required test (the contradiction is gone)  — [{"key":"quantity","label":"Measured quantity","status":"passed","detail":"Every measurement meets the 100% minimum — measurement: 10.84 mg = 108.4% of 10 mg. (required ≥ 100% of the labeled quantity; no maximum)"}]
+PASS  [REM-UNIT] no 'Missing — quantity' advisory beside a passed quantity
+PASS  [REM-UNIT] no stale 'not located' warning for a quantity entered since extraction
+PASS  [REM-UNIT] a required test not on the record → review, 'not located' (never 'not performed')
+PASS  [REM-UNIT] check keys are unique (no duplicate list keys)
+PASS  [REM-UNIT] criteria: a legacy maximum gives review with the owner-review wording, never 'failed'
+PASS  [REM-UNIT] criteria: the revised default (no maximum) passes 130%
+PASS  [REM-UNIT] criteria: a legacy single quantity on a blend strength is review, never pass/fail
+PASS  [REM-UNIT] criteria: isBlendLabel
+PASS  [REM-UNIT] layout: items on one baseline (±0.5) form one line; a wide gap starts a cell; a word space joins  — [["Test","Method","Result"],["Heavy Metals","ICP-MS"]]
+PASS  [REM-UNIT] layout: text lines keep empty middle cells (column positions)
+
+=== Field-level expected vs actual (REPRESENTATIVE fixtures — not the audit PDFs) ===
+OK   B    issuedOn (Date Released)                                               expected "2026-09-25"  actual "2026-09-25"
+OK   B    testedOn (not printed → empty, never copied from the issue date)       expected null  actual null
+OK   B    labReportId                                                            expected "V260902-51 002"  actual "V260902-51 002"
+OK   B    lotNumber                                                              expected "Blue Cap"  actual "Blue Cap"
+OK   B    compoundName                                                           expected "CJC-1295 no DAC/Ipamorelin"  actual "CJC-1295 no DAC/Ipamorelin"
+OK   B    strength (Amount)                                                      expected "20 mg"  actual "20 mg"
+OK   B    purity (as printed)                                                    expected [">99.50%"]  actual [">99.50%"]
+OK   B    quantity components (name, printed, page)                              expected [["CJC-1295 no DAC","11.98 mg",1],["Ipamorelin","18.79 mg",1]]  actual [["CJC-1295 no DAC","11.98 mg",1],["Ipamorelin","18.79 mg",1]]
+OK   B    appearance                                                             expected null  actual null
+OK   B    finding identity                                                       expected {"method":"HPLC-UV/VIS","result":"Pass – Matches Ref. Standard","page":1}  actual {"method":"HPLC-UV/VIS","result":"Pass – Matches Ref. Standard","page":1}
+OK   B    finding heavy_metals                                                   expected {"method":"ICP-MS","page":2,"analytes":[["Arsenic","0.01"],["Cadmium","0.01"],["Lead","0.01"],["Mercury","0.005"]]}  actual {"method":"ICP-MS","page":2,"analytes":[["Arsenic","0.01"],["Cadmium","0.01"],["Lead","0.01"],["Mercury","0.005"]]}
+OK   B    finding endotoxins                                                     expected {"method":"LAL","result":"<5.00 EU/mg","page":2}  actual {"method":"LAL","result":"<5.00 EU/mg","page":2}
+OK   B    finding sterility                                                      expected {"method":"USP 71","result":"No Growth Detected","page":2}  actual {"method":"USP 71","result":"No Growth Detected","page":2}
+OK   B    finding residual_solvents                                              expected {"method":"GC-MS","page":3,"count":16}  actual {"method":"GC-MS","page":3,"count":16}
+OK   B    finding tfa                                                            expected {"method":"Ion Chromatography","result":"ND – <0.10%","page":3}  actual {"method":"Ion Chromatography","result":"ND – <0.10%","page":3}
+OK   A    issuedOn without the laboratory's date order (4/11/2026 is ambiguous → empty) expected null  actual null
+OK   A    issuedOn with the laboratory's date order MDY                          expected "2026-04-11"  actual "2026-04-11"
+OK   A    labReportId                                                            expected "V260211-4 016"  actual "V260211-4 016"
+OK   A    lotNumber                                                              expected "LS-KPV102.V.2026"  actual "LS-KPV102.V.2026"
+OK   A    strength (Amount)                                                      expected "10 mg"  actual "10 mg"
+OK   A    purity per vial                                                        expected [["Vial 1",">99.80%"],["Vial 2",">99.80%"],["Vial 3",">99.80%"]]  actual [["Vial 1",">99.80%"],["Vial 2",">99.80%"],["Vial 3",">99.80%"]]
+OK   A    quantity per vial                                                      expected [["Vial 1","11.05 mg"],["Vial 2","11.32 mg"],["Vial 3","11.17 mg"]]  actual [["Vial 1","11.05 mg"],["Vial 2","11.32 mg"],["Vial 3","11.17 mg"]]
+OK   A    heavy metal analytes                                                   expected 4  actual 4
+OK   A    endotoxins result (with its footnote marker)                           expected "Pass – <5.00 EU/mg*"  actual "Pass – <5.00 EU/mg*"
+OK   A    bioburden (USP 61) — its own finding                                   expected "Pass – No Growth Detected"  actual "Pass – No Growth Detected"
+OK   calc combined measured quantity (calculated, same sample)                   expected 30.77  actual 30.77
+
+[REM-UNIT] 144 passed, 0 failed (144 checks)

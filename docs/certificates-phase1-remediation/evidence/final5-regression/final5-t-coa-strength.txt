@@ -1,0 +1,34 @@
+PASS  [STRENGTH] S1: printed 20 mg is NOT auto-associated with the 5mg / 5mg blend strength  — cjc-1295-ipamorelin-blend null
+PASS  [STRENGTH] S1: approval refused while no strength is chosen (server)
+PASS  [STRENGTH] S1: an administrator CAN select the 5mg / 5mg strength through the API (draft edit)  — {"record":{"id":"03018844-3800-49a2-a52f-f30cdc8e3cdf","lotNumber":"SL-7B12AB-LOT1","productSlug":"cjc-1295-ipamorelin-blend","compoundName":"CJC-1295 / Ipamorelin Blend","sizeLabel":"5mg / 5mg","stre
+  link confirm status: 200
+PASS  [STRENGTH] S1: the documented conflict is a hard error (identity_strength)  — ["identity_strength"]
+PASS  [STRENGTH] S1: it is the ONLY remaining hard error (so the test isolates the strength gate)  — ["identity_strength"]
+PASS  [STRENGTH] S1: approval refused with the conflict open (server)  — {"error":"This record can't be approved yet.","issues":[{"level":"error","code":"identity_strength","message":"The certificate states strength \"20 mg\", but the record is for 5mg / 5mg. A strength th
+PASS  [STRENGTH] S1: a 'documented association' can't clear a genuine strength conflict (server)  — 400 {"error":"A strength the laboratory document prints can't be resolved by association. Choose the matching strength, or — if the extraction read the wrong line — correct it to the strength the PDF prin
+PASS  [STRENGTH] S1: 'extraction incorrect' without the PDF's actual strength can't clear it (server)  — 400 {"error":"Enter the strength exactly as the PDF prints it (for example \"10 mg\" or \"5 mg / 5 mg\")."}
+PASS  [STRENGTH] S1: a 'corrected' strength the PDF doesn't print is refused (server)  — 422 {"error":"\"5mg / 5mg\" isn't printed in the PDF. A correction must be the strength the laboratory document actually prints."}
+PASS  [STRENGTH] S1: approval still refused after every resolution attempt (server)  — 422 {"error":"This record can't be approved yet.","issues":[{"level":"error","code":"identity_strength","message":"The certificate states strength \"20 mg\", but the record is for 5mg / 5mg. A strength th
+PASS  [STRENGTH] S1: publication refused (server)  — 409
+PASS  [STRENGTH] S1: no ratio from the printed 20 mg — components come only from the catalog (5 + 5) and are not 10/10  — [{"key":"cjc1295nodac","name":"CJC-1295 (No DAC)","labeledMg":5,"productSlug":"cjc-1295-no-dac","labeledSource":"catalog"},{"key":"ipamorelin","name":"Ipamorelin","labeledMg":5,"productSlug":"ipamorelin","labeledSource":"catalog"}]
+PASS  [STRENGTH] S1: a client-sent labeled quantity marked 'catalog' is ignored (re-derived from the catalog)  — [{"key":"cjc1295nodac","name":"CJC-1295 (No DAC)","labeledMg":5,"productSlug":"cjc-1295-no-dac","labeledSource":"catalog"},{"key":"ipamorelin","name":"Ipamorelin","labeledMg":5,"productSlug":"ipamorelin","labeledSource":"catalog"}]
+PASS  [STRENGTH] S2: printed 20 mg is NOT auto-associated with the 10mg strength  — cjc-1295-no-dac null
+PASS  [STRENGTH] S2: manual 10mg selection leaves the conflict as a hard error  — ["identity_strength"]
+PASS  [STRENGTH] S2: documented association refused for a strength conflict (server)  — 400
+PASS  [STRENGTH] S2: approval refused (server)
+PASS  [STRENGTH] S2: publication refused (server)
+  S3 extracted strength: {"value":"25 mg","source":"Amount: 25 mg"}
+  S3 conflict raised: true
+PASS  [STRENGTH] S3: a corrected value not printed in the PDF is refused  — 422
+PASS  [STRENGTH] S3: the PDF's own compatible strength ('Label Claim: 10 mg') resolves it as an extraction correction  — 200 {"record":{"id":"c1741880-35f3-45a3-b0f5-fcdb866c5384","lotNumber":"SL-7B12AB-LOT3","productSlug":"kpv","compoundName":"KPV","sizeLabel":"10mg","strengthId":"c8b1c150-15b5-4e9f-a0c7-ef6017c4b86b","sku
+PASS  [STRENGTH] S3: after the correction no strength error remains; the resolution is recorded with the corrected value  — [{"at":"2026-12-18T21:16:17.246Z","by":"command@example.invalid","code":"identity_strength","note":"Amount is the sample mass; the label claim reads 10 mg","message":"The certificate states strength \"25 mg\", but the record is for 10mg. A strength the laboratory document prints can't be overridden: choose the matching strength — or, only if the extraction read the wrong line, correct it to the st
+PASS  [STRENGTH] S3: approval now succeeds (strength legitimately resolved; nothing else open)  — 200 {"record":{"id":"c1741880-35f3-45a3-b0f5-fcdb866c5384","lotNumber":"SL-7B12AB-LOT3","productSlug":"kpv","compoundName":"KPV","sizeLabel":"10mg","strengthId":"c8b1c150-15b5-4e9f-a0c7-ef6017c4b86b","sku":"KPV-10MG","inventoryLot":null,"laboratoryId":"45a4bc99-4c24-45fe-85dc-263ab8488a94","laboratoryNa
+PASS  [STRENGTH] S3: the correction is audited
+PASS  [STRENGTH] S4: printed "10.0 mg" vs catalog "10mg" is not a strength conflict  — ["missing_verificationUrl","not_reviewed"]
+PASS  [STRENGTH] S4: printed "10000 mcg" vs catalog "10mg" is not a strength conflict  — ["missing_verificationUrl","not_reviewed"]
+PASS  [STRENGTH] S4: printed "10mg" vs catalog "10mg" is not a strength conflict  — ["missing_verificationUrl","not_reviewed"]
+PASS  [STRENGTH] S5: with no compatible strength, the laboratory findings and measurements are still extracted for review  — {"s":null,"t":["sterility"]}
+PASS  [STRENGTH] S5: …and its quantity is not judged against an invented label  — {"key":"quantity","label":"Measured quantity","status":"requires_review","detail":"Measured: CJC-1295 no DAC 11.98 mg, Ipamorelin 18.79 mg. The labeled quantity of CJC-1295 no DAC, Ipamorelin isn't established (no catalog composition for this strength, or no strength selected) — no component determination is made, and no ratio is assumed. (required ≥ 100% of the labeled quantity; no maximum)"}
+PASS  [STRENGTH] PRIVACY: no strength-test record was published
+
+[STRENGTH] 29 passed, 0 failed (29 checks)

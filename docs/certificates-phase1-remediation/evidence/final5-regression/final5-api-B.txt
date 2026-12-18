@@ -1,0 +1,42 @@
+PASS  [B] simulation is on for this server (local only)
+PASS  [B] simulation: provider methods offered only as SIMULATED
+PASS  [B] crypto checkout: 14 simultaneous buyers, 5 units → exactly 5 orders  — 409,200,200,409,409,409,200,200,409,409,409,200,409,409
+PASS  [B] crypto checkout: the rest are told it sold out (409)
+PASS  [B] crypto checkout: no orphan orders for refused attempts
+PASS  [B] crypto checkout: 5 reserved, sellable 0, physical unchanged
+PASS  [B] crypto: reservation window is the configured default (30 min)  — 30.00
+PASS  [B] reservations view: lists the 5 holds with order, SKU, lot, qty, created, expiry
+PASS  [B] order page: provider method says no provider is connected, labelled simulation
+PASS  [B] confirm: an administrator can't hand-confirm a provider-verified (crypto) order (400)
+PASS  [B] simulated crypto payment: reservation committed (physical −1, reserved −1)
+PASS  [B] simulated duplicate notification: ignored
+PASS  [B] simulated payment is labelled simulated on the order
+PASS  [B] stuck reservation: flagged as expired-not-released in the view
+PASS  [B] stuck reservation: shop already counts it as free (sellable 1 before any sweep)
+PASS  [B] product page (before any sweep): availability already counts the expired hold — not Out of Stock
+PASS  [B] Stock tab Available (before any sweep) counts the expired hold as free; stored Reserved still shows it  — {"p":48,"r":4,"a":45}
+PASS  [B] …and nothing was released by reading (no write on page load)
+PASS  [B] checkout releases the stuck hold and sells the unit (no oversell)
+PASS  [B] late payment after expiry → review, nothing deducted
+PASS  [B] manual release: reason required (400)
+PASS  [B] manual release: released, movement has the administrator and reason
+PASS  [B] manual release twice → 409, nothing more released
+PASS  [B] customer's order-status poll releases its own expired hold
+PASS  [B] cron sweep releases the remaining expired hold
+PASS  [B] cron retry safety: an immediate second run releases 0 and changes no stock  — released 0
+PASS  [B] cron retry safety: the expired order's hold was released exactly once (one release movement per allocation, all released)  — moves 1/1, allocations released
+PASS  [B] ACH: default policy holds nothing at checkout
+PASS  [B] ACH initiated: payment processing, NOT treated as paid
+PASS  [B] ACH processing: can't ship before settlement (409)
+PASS  [B] ACH settled: confirmed, stock deducted
+PASS  [B] ACH returned after shipment: reversed + review, shipped stock NOT restored
+PASS  [B] ACH failed: payment failed, nothing deducted
+PASS  [B] ACH 'after initiation' policy: stock allocated at initiation
+PASS  [B] ACH failed before shipment: allocated stock restored
+PASS  [B] card: no hold at checkout by default
+PASS  [B] card (simulated capture): confirmed and deducted
+PASS  [B] card (simulated decline): payment failed
+PASS  [B] simulator refuses human-verified methods (bank transfer/Zelle) (400)
+PASS  [B] end state: every SKU reconciled; no negative stock
+
+[B] 40 passed, 0 failed (40 checks)

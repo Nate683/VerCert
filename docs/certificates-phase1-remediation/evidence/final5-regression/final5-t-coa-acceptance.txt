@@ -1,0 +1,49 @@
+PASS  [ACCEPT] EXTRACT 1-component: 1 quantity measurement(s), one per component, each as printed  — ghkcu=52.00 mg
+PASS  [ACCEPT] EXTRACT 1-component: no measurement invented or merged (sum of printed figures preserved)
+PASS  [ACCEPT] EXTRACT 2-component: 2 quantity measurement(s), one per component, each as printed  — ghkcu=52.00 mg, bpc157=10.30 mg
+PASS  [ACCEPT] EXTRACT 2-component: no measurement invented or merged (sum of printed figures preserved)
+PASS  [ACCEPT] EXTRACT 3-component: 3 quantity measurement(s), one per component, each as printed  — ghkcu=52.00 mg, bpc157=10.30 mg, tb500=10.30 mg
+PASS  [ACCEPT] EXTRACT 3-component: no measurement invented or merged (sum of printed figures preserved)
+PASS  [ACCEPT] EXTRACT 4-component: 4 quantity measurement(s), one per component, each as printed  — ghkcu=52.00 mg, bpc157=10.30 mg, tb500=10.30 mg, kpv=10.30 mg
+PASS  [ACCEPT] EXTRACT 4-component: no measurement invented or merged (sum of printed figures preserved)
+PASS  [ACCEPT] EXTRACT 5-component: 5 quantity measurement(s), one per component, each as printed  — ghkcu=52.00 mg, bpc157=10.30 mg, tb500=10.30 mg, kpv=10.30 mg, ipamorelin=5.15 mg
+PASS  [ACCEPT] EXTRACT 5-component: no measurement invented or merged (sum of printed figures preserved)
+PASS  [ACCEPT] EXTRACT 7-component: 7 quantity measurement(s), one per component, each as printed  — ghkcu=52.00 mg, bpc157=10.30 mg, tb500=10.30 mg, kpv=10.30 mg, ipamorelin=5.15 mg, cjc1295=5.15 mg, sermorelin=2.06 mg
+PASS  [ACCEPT] EXTRACT 7-component: no measurement invented or merged (sum of printed figures preserved)
+PASS  [ACCEPT] SINGLE: 10.62 mg of 10 mg → passed (106.2%), no total  — Every measurement meets the 100% minimum — measurement: 10.62 mg = 106.2% of 10 mg.
+PASS  [ACCEPT] BLEND 2: every component ≥ its labeled quantity → passed  — Every component meets the 100% minimum — GHK-Cu: 51.50 mg = 103% of 50 mg; BPC-157: 10.30 mg = 103% of 10 mg.
+PASS  [ACCEPT] BLEND 2: one calculated same-sample total = 61.8 mg (sum of the printed components), labelled calculated  — [{"sample":null,"mg":61.8,"parts":[{"componentKey":"ghkcu","mg":51.5},{"componentKey":"bpc157","mg":10.3}],"calculated":true}]
+PASS  [ACCEPT] BLEND 3: every component ≥ its labeled quantity → passed  — Every component meets the 100% minimum — GHK-Cu: 51.50 mg = 103% of 50 mg; BPC-157: 10.30 mg = 103% of 10 mg; TB-500: 10.30 mg = 103% of 10 mg.
+PASS  [ACCEPT] BLEND 3: one calculated same-sample total = 72.1 mg (sum of the printed components), labelled calculated  — [{"sample":null,"mg":72.1,"parts":[{"componentKey":"ghkcu","mg":51.5},{"componentKey":"bpc157","mg":10.3},{"componentKey":"tb500","mg":10.3}],"calculated":true}]
+PASS  [ACCEPT] BLEND 4: every component ≥ its labeled quantity → passed  — Every component meets the 100% minimum — GHK-Cu: 51.50 mg = 103% of 50 mg; BPC-157: 10.30 mg = 103% of 10 mg; TB-500: 10.30 mg = 103% of 10 mg; KPV: 10.30 mg = 103% of 10 mg.
+PASS  [ACCEPT] BLEND 4: one calculated same-sample total = 82.4 mg (sum of the printed components), labelled calculated  — [{"sample":null,"mg":82.4,"parts":[{"componentKey":"ghkcu","mg":51.5},{"componentKey":"bpc157","mg":10.3},{"componentKey":"tb500","mg":10.3},{"componentKey":"kpv","mg":10.3}],"calculated":true}]
+PASS  [ACCEPT] BLEND 5: every component ≥ its labeled quantity → passed  — Every component meets the 100% minimum — GHK-Cu: 51.50 mg = 103% of 50 mg; BPC-157: 10.30 mg = 103% of 10 mg; TB-500: 10.30 mg = 103% of 10 mg; KPV: 10.30 mg = 103% of 10 mg; Ipamorelin: 5.15 mg = 103% of 5 mg.
+PASS  [ACCEPT] BLEND 5: one calculated same-sample total = 87.55 mg (sum of the printed components), labelled calculated  — [{"sample":null,"mg":87.55,"parts":[{"componentKey":"ghkcu","mg":51.5},{"componentKey":"bpc157","mg":10.3},{"componentKey":"tb500","mg":10.3},{"componentKey":"kpv","mg":10.3},{"componentKey":"ipamorelin","mg":5.15}],"calculated":true}]
+PASS  [ACCEPT] BLEND 7: every component ≥ its labeled quantity → passed  — Every component meets the 100% minimum — GHK-Cu: 51.50 mg = 103% of 50 mg; BPC-157: 10.30 mg = 103% of 10 mg; TB-500: 10.30 mg = 103% of 10 mg; KPV: 10.30 mg = 103% of 10 mg; Ipamorelin: 5.15 mg = 103% of 5 mg; CJC-1295: 5.15 mg = 103% of 5 mg; Sermorelin: 2.06 mg = 103% of 2 mg.
+PASS  [ACCEPT] BLEND 7: one calculated same-sample total = 94.76 mg (sum of the printed components), labelled calculated  — [{"sample":null,"mg":94.76,"parts":[{"componentKey":"ghkcu","mg":51.5},{"componentKey":"bpc157","mg":10.3},{"componentKey":"tb500","mg":10.3},{"componentKey":"kpv","mg":10.3},{"componentKey":"ipamorelin","mg":5.15},{"componentKey":"cjc1295","mg":5.15},{"componentKey":"sermorelin","mg":2.06}],"calcul
+PASS  [ACCEPT] MISSING MEASUREMENT: 4-component blend with TB-500 not measured → incomplete, requires review (never passed)  — No measured quantity for TB-500.
+PASS  [ACCEPT] MISSING MEASUREMENT: no total calculated, and the reason is given  — no tb500 result
+PASS  [ACCEPT] UNKNOWN LABELED QUANTITY: one component's labeled quantity unknown → missing_component_quantity, review  — missing_component_quantity Measured: GHK-Cu 51.50 mg, BPC-157 10.30 mg, TB-500 10.30 mg. The labeled quantity of TB-500 isn't established (no catalog composition for this strength, or no strength selected) — no component determination is made, and no ratio is assumed.
+PASS  [ACCEPT] UNKNOWN LABELED QUANTITY: no ratio assumed (no percentage for that component)
+PASS  [ACCEPT] UNKNOWN LABELED STRENGTH (single): missing_labeled_strength, review  — missing_labeled_strength
+PASS  [ACCEPT] MULTIPLE VIALS: three vials each ≥ 10 mg → passed; each vial assessed; no cross-vial total  — Every measurement in every sample meets the 100% minimum — Vial 1: 11.05 mg = 110.5% of 10 mg; Vial 2: 11.32 mg = 113.2% of 10 mg; Vial 3: 11.17 mg = 111.7% of 10 mg.
+PASS  [ACCEPT] UNITS: '10500 mcg' is never compared as mg → review ('not in mg')  — measurement: 10500 mcg — not in mg.
+PASS  [ACCEPT] UNITS: '106%' as a quantity → review  — measurement: 106% — not in mg.
+PASS  [ACCEPT] UNITS: a figure printed with NO unit ('10.62') is not assumed to be mg → review  — requires_review: measurement: 10.62 — no unit printed with the figure; confirm the unit from the PDF.
+PASS  [ACCEPT] QUALIFIED: '>10 mg' vs 10 mg → met (strictly above the labeled amount)  — Every measurement meets the 100% minimum — measurement: >10 mg of 10 mg.
+PASS  [ACCEPT] QUALIFIED: 'NLT 10 mg' → met
+PASS  [ACCEPT] QUALIFIED: '≥9.5 mg' → review (the bounds don't establish ≥ 100%)  — measurement: ≥9.5 mg of 10 mg — the printed bounds don't establish it.
+PASS  [ACCEPT] QUALIFIED: '<9.5 mg' → failed (every value below the minimum)  — 1 result is below the minimum — measurement: <9.5 mg of 10 mg — below the 100% minimum.
+PASS  [ACCEPT] QUALIFIED: '<12 mg' → review (could be either side)
+PASS  [ACCEPT] QUALIFIED: '9.8-10.4 mg' (range straddling) → review
+PASS  [ACCEPT] QUALIFIED: 'ND' as a quantity → review, never 0 / never a failure figure
+PASS  [ACCEPT] COMPONENT UNDERFILL: Ipamorelin… 4.80 of 5 mg → failed, the other component's pass doesn't conceal it  — 1 result is below the minimum — BPC-157: 4.80 mg = 48% of 10 mg — below the 100% minimum.
+PASS  [ACCEPT] SAMPLE UNDERFILL: vial 2 at 9.80 of 10 mg → failed; never averaged away (mean 10.79 would pass)  — 1 result is below the minimum — Vial 2: 9.80 mg = 98% of 10 mg — below the 100% minimum.
+PASS  [ACCEPT] TOTALS: per sample — Vial 1 = 10.6 mg, Vial 2 = 10.4 mg; never across vials  — [{"sample":"Vial 1","mg":10.6,"parts":[{"componentKey":"cjc1295","mg":5.2},{"componentKey":"ipamorelin","mg":5.4}],"calculated":true},{"sample":"Vial 2","mg":10.4,"parts":[{"componentKey":"cjc1295","mg":5.1},{"componentKey":"ipamorelin","mg":5.3}],"calculated":true}]
+PASS  [ACCEPT] TOTALS: Vial 3 (Ipamorelin not measured) gets no total
+PASS  [ACCEPT] TOTALS: a qualified component result ('>5.0 mg') withholds the total (not an exact figure)  — ">5.0 mg" is not an exact figure in mg
+PASS  [ACCEPT] TOTALS: a component in µg withholds the total (units never mixed)
+PASS  [ACCEPT] PURITY: a blend's single purity is the combined chromatographic purity (never per component)  — "99.40%" — meets ≥ 99%. Combined chromatographic purity of the blend — not each component's purity.
+PASS  [ACCEPT] PURITY: each vial on its own — vial 2 at 98.70% → failed  — Vial 2: "98.70%" — below 99%.
+
+[ACCEPT] 47 passed, 0 failed (47 checks)

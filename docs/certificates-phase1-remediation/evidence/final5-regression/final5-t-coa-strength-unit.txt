@@ -1,0 +1,37 @@
+PASS  [STRENGTH-UNIT] compareStrength("10 mg", "10mg") = same  — same
+PASS  [STRENGTH-UNIT] compareStrength("10.0 mg", "10mg") = same  — same
+PASS  [STRENGTH-UNIT] compareStrength("10000 mcg", "10mg") = same  — same
+PASS  [STRENGTH-UNIT] compareStrength("10,000 mcg", "10mg") = same  — same
+PASS  [STRENGTH-UNIT] compareStrength("0.01 g", "10mg") = same  — same
+PASS  [STRENGTH-UNIT] compareStrength("10 µg", "10mg") = conflict  — conflict
+PASS  [STRENGTH-UNIT] compareStrength("20 mg", "10mg") = conflict  — conflict
+PASS  [STRENGTH-UNIT] compareStrength("9.9 mg", "10mg") = conflict  — conflict
+PASS  [STRENGTH-UNIT] compareStrength("20 mg", "5mg / 5mg") = conflict  — conflict
+PASS  [STRENGTH-UNIT] compareStrength("10 mg", "5mg / 5mg") = blend_total  — blend_total
+PASS  [STRENGTH-UNIT] compareStrength("5 mg / 5 mg", "5mg / 5mg") = same  — same
+PASS  [STRENGTH-UNIT] compareStrength("5mg + 5mg", "5mg / 5mg") = same  — same
+PASS  [STRENGTH-UNIT] compareStrength("CJC-1295 5 mg / Ipamorelin 5 mg", "5mg / 5mg") = same  — same
+PASS  [STRENGTH-UNIT] compareStrength("10 mg / 10 mg", "5mg / 5mg") = conflict  — conflict
+PASS  [STRENGTH-UNIT] compareStrength("15 mg / 5 mg", "10mg / 10mg") = conflict  — conflict
+PASS  [STRENGTH-UNIT] compareStrength("50mg / 10mg / 10mg / 10mg", "50mg / 10mg / 10mg / 10mg") = same  — same
+PASS  [STRENGTH-UNIT] compareStrength("10mg / 50mg / 10mg / 10mg", "50mg / 10mg / 10mg / 10mg") = same  — same
+PASS  [STRENGTH-UNIT] compareStrength("80 mg", "50mg / 10mg / 10mg / 10mg") = blend_total  — blend_total
+PASS  [STRENGTH-UNIT] compareStrength("Lot 7", "10mg") = unreadable  — unreadable
+PASS  [STRENGTH-UNIT] compareStrength("", "10mg") = unreadable  — unreadable
+PASS  [STRENGTH-UNIT] compareStrength("10 IU", "10mg") = unreadable  — unreadable
+PASS  [STRENGTH-UNIT] parseStrength never divides a total: '20 mg' is one part of 20
+PASS  [STRENGTH-UNIT] printed value found (spacing ignored)
+PASS  [STRENGTH-UNIT] a number is never matched inside a longer number ('10 mg' vs '110 mg' only)
+PASS  [STRENGTH-UNIT] an unprinted value is not found
+PASS  [STRENGTH-UNIT] a value with a prefix digit isn't matched ('5 mg' in '25 mg' only)
+PASS  [STRENGTH-UNIT] validator: printed 25 mg vs 10mg is a hard error
+PASS  [STRENGTH-UNIT] validator: a stored documented association does NOT clear a strength conflict (e.g. one recorded before this rule)
+PASS  [STRENGTH-UNIT] validator: an extraction correction to a compatible value clears it, with a resolved warning
+PASS  [STRENGTH-UNIT] validator: a correction to an incompatible value is still a conflict
+PASS  [STRENGTH-UNIT] validator: an extraction_incorrect without a corrected value clears nothing
+PASS  [STRENGTH-UNIT] validator: changing the strength after a correction re-checks it against the new strength
+PASS  [STRENGTH-UNIT] validator: '10.0 mg' printed vs 10mg is not a conflict
+PASS  [STRENGTH-UNIT] validator: a blend printed as its total (10 mg for 5mg / 5mg) is compatible but flagged — never split
+PASS  [STRENGTH-UNIT] validator: 20 mg printed vs 5mg / 5mg is a hard conflict
+
+[STRENGTH-UNIT] 35 passed, 0 failed (35 checks)

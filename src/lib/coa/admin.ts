@@ -5,6 +5,11 @@ import { normalizeColor, storedColor } from "./colors";
 import { sameValue } from "./same-value";
 import { parseResultNumber } from "./criteria";
 import { extractCertificate, inspectPdf, parseFinding } from "./extract";
+import type { Line } from "./layout";
+import { buildLibrary, normName, type Library } from "./library";
+import { componentKey, summary } from "./measurements";
+import { compareStrength, parseStrength, printedInDocument } from "./strength";
+import { checkCount, limitedText, LimitError, LIMITS, structuredLimitProblem, type TextKind } from "./limits";
 import {
   acknowledgeAlert,
   applyRevision,
@@ -17,6 +22,10 @@ import {
   discardRevision,
   ensureLot,
   findFileBySha,
+  listBlendCompositions,
+  listTestAliases,
+  listTestDefinitions,
+  type BlendPart,
   getFileMeta,
   getLot,
   getRecord,
@@ -43,7 +52,10 @@ import {
 import { checkVerificationUrl } from "./verification-url";
 import { failedFindings, linkConfirmed, strengthOf, unacknowledged, validateRecord, type Issue, type ProductInfo } from "./validate";
 import type { CriterionCheck } from "./criteria";
-import { TEST_STATUSES, type CoaLot, type CoaRecord, type CoaRevision, type EntryKind, type ExtractionReport, type InventoryAlert, type LotColor, type TestResult } from "./types";
+import {
+  TEST_STATUSES, type Analyte, type CoaLot, type CoaRecord, type CoaRevision, type EntryKind, type ExtractionReport, type InventoryAlert, type LotColor,
+  type IdentityResolution, type Measurement, type PurityData, type QuantityComponent, type QuantityData, type RemovedItem, type TestResult,
+} from "./types";
 
 // Server-only. The Executive Office certificate workflow (Phase 1):
 //
@@ -80,9 +92,17 @@ export type AdminRecord = CoaRecord & {
   file: { fileName: string; sizeBytes: number; pageCount: number | null; sha256: string } | null;
 };
 
+// The testing library: built-in definitions plus the administrator's custom definitions and aliases (Remediation).
+// Before the remediation migration the two tables don't exist: the built-in library is used unchanged.
+export async function testingLibrary(): Promise<Library> {
+  const [defs, aliases] = await Promise.all([listTestDefinitions().catch(() => []), listTestAliases().catch(() => [])]);
+  return buildLibrary(defs, aliases.map((a) => ({ alias: a.alias, definitionId: a.definitionId })));
+}
+
 async function context() {
-  const [products, criteria, labs, records, lots, corrected] = await Promise.all([
-    listProducts({ includeInactive: true }), listCriteria(), listLabs(), listRecords(), listLots(), correctedRecordIds(),
+  const [products, criteria, labs, records, lots, corrected, library, blends] = await Promise.all([
+    listProducts({ includeInactive: true }), listCriteria(), listLabs(), listRecords(), listLots(), correctedRecordIds(), testingLibrary(),
+    listBlendCompositions().catch(() => new Map<string, BlendPart[]>()),
   ]);
   // Catalog identity only: product names, aliases and permanent strengths. No stock, availability or lot lists.
   const productInfo: ProductInfo[] = products.map((p) => ({
@@ -93,7 +113,9 @@ async function context() {
     active: p.active !== false,
   }));
   const skus = new Map(products.flatMap((p) => p.sizes.filter((s) => s.id).map((s) => [s.id!, s.sku ?? `${p.slug}-${s.label}`.toUpperCase().replace(/\s+/g, "")] as const)));
-  return { products: productInfo, skus, criteria, labs, records, lots, corrected };
+  // Component names for matching printed blend components (catalog name and alternate names, by product slug).
+  const names = new Map(products.map((p) => [p.slug, [p.name, ...(p.alternateNames ?? [])]] as const));
+  return { products: productInfo, skus, criteria, labs, records, lots, corrected, library, blends, names };
 }
 type Ctx = Awaited<ReturnType<typeof context>>;
 
@@ -173,6 +195,8 @@ export async function adminOverview() {
     criteria: ctx.criteria,
     lots: ctx.lots,
     alerts,
+    // Remediation: the testing library (built-in + custom definitions, with their recognised names) for the editor.
+    library: ctx.library.definitions,
   };
 }
 
@@ -214,23 +238,194 @@ function derive(record: CoaRecord, patch: RecordPatch, ctx: Ctx): RecordPatch {
     }
   }
   if ("laboratoryId" in patch) out.laboratoryName = ctx.labs.find((l) => l.id === next.laboratoryId)?.name ?? null;
-  if ("purityResult" in patch && !("purityPercent" in patch)) out.purityPercent = parseResultNumber(next.purityResult, "%");
-  if ("quantityResult" in patch && !("quantityMg" in patch)) out.quantityMg = parseResultNumber(next.quantityResult, "mg");
+  // Remediation: the structured purity / quantity and the single legacy fields stay in step.
+  // - A structured change sets the legacy text to every measurement as printed (with component / sample) and the legacy
+  //   figure only when there is exactly one exact figure — never an average, a sum or a qualifier read as a figure.
+  // - A legacy single-value edit on a record that has structured data replaces it with that one manual measurement.
+  // - The strength (or product) changing re-resolves the blend components and their labeled quantities from the catalog.
+  const sid = "strengthId" in out ? out.strengthId : next.strengthId;
+  const slug = "productSlug" in out ? out.productSlug : next.productSlug;
+  if (!("purityData" in patch) && "purityResult" in patch && record.purityData) {
+    out.purityData = { measurements: next.purityResult ? [{ id: "purity-1", componentKey: null, sample: null, position: 1, printed: next.purityResult, method: null, page: null, source: null, origin: "manual" }] : [], notPerformed: null, located: "manual" };
+  }
+  if (!("quantityData" in patch) && "quantityResult" in patch && record.quantityData) {
+    out.quantityData = { ...record.quantityData, measurements: next.quantityResult ? [{ id: "quantity-1", componentKey: null, sample: null, position: 1, printed: next.quantityResult, method: null, page: null, source: null, origin: "manual" }] : [], reportedTotal: null, notPerformed: null, located: "manual" };
+  }
+  const q = out.quantityData !== undefined ? out.quantityData : next.quantityData;
+  if (q && (out.quantityData !== undefined || "strengthId" in out || "productSlug" in out)) out.quantityData = resolveComponents(q, sid, slug, ctx);
+  if (out.purityData !== undefined && !("purityResult" in patch)) out.purityResult = out.purityData ? summary(out.purityData.measurements) : null;
+  if (out.quantityData !== undefined && !("quantityResult" in patch)) out.quantityResult = out.quantityData ? summary(out.quantityData.measurements, out.quantityData.components) : null;
+  if (("purityResult" in out) && !("purityPercent" in patch)) out.purityPercent = parseResultNumber(out.purityResult ?? null, "%");
+  if (("quantityResult" in out) && !("quantityMg" in patch)) out.quantityMg = parseResultNumber(out.quantityResult ?? null, "mg");
   return out;
+}
+
+// --- Structured purity / quantity / findings (Phase 1 Remediation) -------------------------------------------------------
+
+// The components of a quantity record for its strength. A blend's labeled component quantities come ONLY from the
+// catalog's structured blend composition (read-only, authoritative) — never from a ratio, never split from a total.
+// Printed component names are matched to the catalog components by exact normalized name (catalog name, alternate
+// names, slug); a printed component that matches none keeps its printed name and no labeled quantity (it needs review).
+// A component quantity an administrator entered (labeledSource "manual") is kept only where the catalog has none.
+function resolveComponents(q: QuantityData, strengthId: string | null | undefined, productSlug: string | null | undefined, ctx: Ctx): QuantityData {
+  const parts = strengthId ? ctx.blends.get(strengthId) ?? [] : [];
+  const keysOf = (slug: string, name: string) => new Set([componentKey(name), componentKey(slug), ...(ctx.names.get(slug) ?? []).map(componentKey)].filter(Boolean));
+  const remap = new Map<string, string>();
+  let components: QuantityComponent[];
+  if (parts.length >= 2) {
+    components = parts.map((p) => ({ key: componentKey(p.name), name: p.name, productSlug: p.componentSlug, labeledMg: p.amountMg, labeledSource: "catalog" as const }));
+    for (const c of q.components) {
+      const hit = parts.find((p) => keysOf(p.componentSlug, p.name).has(c.key));
+      if (hit) remap.set(c.key, componentKey(hit.name));
+      else components.push({ ...c, productSlug: c.productSlug ?? null, labeledMg: c.labeledSource === "manual" ? c.labeledMg : null, labeledSource: c.labeledSource === "manual" ? "manual" : null });
+    }
+  } else {
+    // A single compound: a printed component that is the product itself is the product (no component).
+    const own = productSlug ? keysOf(productSlug, ctx.products.find((p) => p.slug === productSlug)?.name ?? productSlug) : new Set<string>();
+    components = [];
+    for (const c of q.components) {
+      if (own.has(c.key) && q.components.length === 1) remap.set(c.key, "");
+      else components.push({ ...c, labeledMg: c.labeledSource === "manual" ? c.labeledMg : null, labeledSource: c.labeledSource === "manual" ? "manual" : null });
+    }
+  }
+  const measurements = q.measurements.map((m) => (m.componentKey && remap.has(m.componentKey) ? { ...m, componentKey: remap.get(m.componentKey) || null } : m));
+  return { ...q, components, measurements };
+}
+
+const fpFinding = (t: Pick<TestResult, "key" | "method" | "sample">) => `finding:${t.key}|${normName(t.method ?? "")}|${t.sample ?? ""}`;
+const fpAnalyte = (t: Pick<TestResult, "key" | "method" | "sample">, a: Pick<Analyte, "name">) => `${fpFinding(t)}/${normName(a.name)}`;
+const fpMeasure = (kind: "purity" | "quantity", m: Pick<Measurement, "componentKey" | "sample" | "printed">) => `${kind}:${m.componentKey ?? ""}|${m.sample ?? ""}|${normName(m.printed)}`;
+const findingText = (t: TestResult) => [t.result ?? (t.analytes?.length ? `${t.analytes.length} analytes: ${t.analytes.map((a) => `${a.name} ${a.result ?? "—"}`).join(", ")}` : "—"), t.method && `(${t.method})`, t.limit && `limit ${t.limit}`, t.reportedStatus && `status ${t.reportedStatus}`].filter(Boolean).join(" ");
+const sameFinding = (a: TestResult, b: TestResult) => findingText(a) === findingText(b) && (a.footnote ?? null) === (b.footnote ?? null);
+
+// Extracted items an administrator removed are never re-added by re-extraction (removed-items ledger).
+function withoutRemoved(record: Pick<CoaRecord, "removedItems">, tests: TestResult[], skipped: string[]): TestResult[] {
+  const removed = new Set((record.removedItems ?? []).map((r) => r.fingerprint));
+  return tests.flatMap((t) => {
+    if (removed.has(fpFinding(t))) { skipped.push(t.name); return []; }
+    if (!t.analytes?.length) return [t];
+    const analytes = t.analytes.filter((a) => { const gone = removed.has(fpAnalyte(t, a)); if (gone) skipped.push(`${t.name} — ${a.name}`); return !gone; });
+    return [{ ...t, analytes }];
+  });
+}
+function measuresWithoutRemoved<T extends PurityData | QuantityData>(record: Pick<CoaRecord, "removedItems">, kind: "purity" | "quantity", d: T, skipped: string[]): T {
+  const removed = new Set((record.removedItems ?? []).map((r) => r.fingerprint));
+  return { ...d, measurements: d.measurements.filter((m) => { const gone = removed.has(fpMeasure(kind, m)); if (gone) skipped.push(`${kind} ${m.printed}`); return !gone; }) };
+}
+
+// Re-extraction / correction merge of findings and measurements (Section 26): nothing set or corrected by hand is
+// overwritten; a different reading becomes an itemized discrepancy, applied only on the administrator's choice.
+function mergeStructured(record: CoaRecord, patch: RecordPatch, report: ExtractionReport) {
+  const apply: RecordPatch = {};
+  const discrepancies: NonNullable<ExtractionReport["discrepancies"]> = [];
+  const skipped: string[] = [];
+  if (patch.testResults) {
+    const fresh = withoutRemoved(record, patch.testResults, skipped);
+    if (!record.manualFields.includes("testResults")) apply.testResults = fresh;
+    else {
+      const list = [...record.testResults];
+      for (const t of fresh) {
+        const i = list.findIndex((x) => fpFinding(x) === fpFinding(t));
+        if (i < 0) { list.push(t); continue; } // printed on the PDF, never entered or removed by hand
+        const cur = list[i];
+        if (sameFinding(cur, t)) continue;
+        if (cur.origin === "extracted" && !cur.corrected) { list[i] = { ...t, id: cur.id ?? t.id }; continue; }
+        discrepancies.push({ field: fpFinding(t), label: t.name, current: findingText(cur), extracted: findingText(t), source: t.source ?? "", page: t.page ?? null, value: t });
+      }
+      if (!sameValue(list, record.testResults)) apply.testResults = list;
+    }
+  }
+  for (const [field, kind] of [["purityData", "purity"], ["quantityData", "quantity"]] as const) {
+    const incoming = patch[field];
+    if (!incoming) continue;
+    const fresh = measuresWithoutRemoved(record, kind, incoming as PurityData & QuantityData, skipped);
+    const current = record[field];
+    if (current && sameValue(current.measurements.map((m) => m.printed), fresh.measurements.map((m) => m.printed))) continue;
+    const handled = record.manualFields.includes(field) || (current?.measurements ?? []).some((m) => m.origin === "manual" || m.corrected);
+    if (!handled) { (apply as Record<string, unknown>)[field] = fresh; continue; }
+    discrepancies.push({
+      field, label: kind === "purity" ? "Chromatographic purity" : "Measured quantity",
+      current: current ? summary(current.measurements, (current as QuantityData).components ?? []) : null,
+      extracted: summary(fresh.measurements, (fresh as QuantityData).components ?? []) ?? "—",
+      source: [...new Set(fresh.measurements.map((m) => m.source ?? ""))].join("\n"), page: fresh.measurements[0]?.page ?? null, value: fresh,
+    });
+  }
+  if (skipped.length) report.skippedRemoved = skipped;
+  return { apply, discrepancies };
+}
+
+// What an edit did to extracted items: removed ones go to the ledger (re-extraction never brings them back), changed
+// ones are marked corrected (origin stays "extracted"). Server-side, whatever the client sends.
+function trackEdits(record: CoaRecord, changed: RecordPatch, actor: string): { patch: RecordPatch; removed: RemovedItem[]; corrected: string[] } {
+  const at = new Date().toISOString();
+  const removed: RemovedItem[] = [];
+  const corrected: string[] = [];
+  const out: RecordPatch = { ...changed };
+  if (changed.testResults) {
+    const next = changed.testResults.map((t) => {
+      const prev = record.testResults.find((p) => (p.id && p.id === t.id) || (!p.id && fpFinding(p) === fpFinding(t)));
+      if (!prev) return { ...t, origin: t.origin ?? "manual" };
+      let analytes = t.analytes;
+      if (prev.analytes?.length) {
+        for (const a of prev.analytes) if (a.origin === "extracted" && !(t.analytes ?? []).some((x) => x.id === a.id)) removed.push({ kind: "analyte", fingerprint: fpAnalyte(prev, a), label: `${prev.name} — ${a.name}`, by: actor, at });
+        analytes = (t.analytes ?? []).map((a) => {
+          const pa = prev.analytes!.find((x) => x.id === a.id);
+          if (!pa) return { ...a, origin: "manual" as const };
+          const edited = pa.origin === "extracted" && (pa.result !== a.result || pa.name !== a.name || pa.loq !== a.loq || pa.lod !== a.lod || pa.limit !== a.limit || pa.unit !== a.unit);
+          return { ...a, origin: pa.origin, corrected: pa.corrected || edited || undefined };
+        });
+      }
+      const edited = prev.origin === "extracted" && (prev.result !== t.result || prev.method !== t.method || (prev.limit ?? null) !== (t.limit ?? null) || prev.status !== t.status || (prev.reportedStatus ?? null) !== (t.reportedStatus ?? null) || prev.name !== t.name);
+      if (edited) corrected.push(prev.name);
+      return { ...t, origin: prev.origin ?? t.origin, corrected: prev.corrected || edited || undefined, ...(analytes ? { analytes } : {}) };
+    });
+    for (const p of record.testResults) {
+      if (p.origin === "extracted" && !changed.testResults.some((t) => (p.id && t.id === p.id) || (!p.id && fpFinding(p) === fpFinding(t)))) removed.push({ kind: "finding", fingerprint: fpFinding(p), label: p.name, by: actor, at });
+    }
+    out.testResults = next;
+  }
+  for (const [field, kind] of [["purityData", "purity"], ["quantityData", "quantity"]] as const) {
+    const next = changed[field];
+    if (next === undefined) continue;
+    const prev = record[field];
+    const prevMs = prev?.measurements ?? [];
+    const nextMs = (next?.measurements ?? []).map((m) => {
+      const p = prevMs.find((x) => x.id === m.id);
+      if (!p) return { ...m, origin: "manual" as const };
+      const edited = p.origin === "extracted" && (p.printed !== m.printed || p.componentKey !== m.componentKey || p.sample !== m.sample);
+      if (edited) corrected.push(`${kind} ${p.printed} → ${m.printed}`);
+      return { ...m, origin: p.origin, corrected: p.corrected || edited || undefined };
+    });
+    for (const p of prevMs) if (p.origin === "extracted" && !nextMs.some((m) => m.id === p.id)) removed.push({ kind, fingerprint: fpMeasure(kind, p), label: `${kind === "purity" ? "Purity" : "Quantity"} ${p.printed}${p.sample ? ` (${p.sample})` : ""}`, by: actor, at });
+    (out as Record<string, unknown>)[field] = next ? { ...next, measurements: nextMs, located: nextMs.some((m) => m.origin === "manual" || m.corrected) ? "manual" : next.located } : null;
+  }
+  if (removed.length) out.removedItems = [...(record.removedItems ?? []).filter((r) => !removed.some((x) => x.fingerprint === r.fingerprint)), ...removed];
+  return { patch: out, removed, corrected };
 }
 
 // --- Extraction ---------------------------------------------------------------------------------------------------
 
 // Proposals from extraction, matched to the catalog's identity and the laboratory list. Only exact, unambiguous
 // matches are filled in; the administrator confirms or corrects every one.
-async function proposeFromText(text: string, pageCount: number | null, hasTextLayer: boolean, ctx: Ctx) {
-  const { report, values, tests } = await extractCertificate(text, pageCount ?? 0, hasTextLayer);
+// Remediation: `lines` are the PDF's positional lines (tables, every page); the laboratory named in the document (if
+// exactly one registered laboratory is) supplies its date order for ambiguous numeric dates.
+async function proposeFromText(text: string, pageCount: number | null, hasTextLayer: boolean, ctx: Ctx, lines: Line[] | null = null) {
+  const labsInText = ctx.labs.filter((l) => norm(text).includes(norm(l.name)));
+  const { report, values, tests, purityData, quantityData } = await extractCertificate(text, pageCount ?? 0, hasTextLayer, {
+    lines, library: ctx.library, dateOrder: labsInText.length === 1 ? labsInText[0].dateOrder ?? null : null,
+  });
   const patch: RecordPatch = {};
   if (values.compoundName) {
     const printed = norm(values.compoundName);
     const matches = ctx.products.filter((p) => [p.name, ...p.alternateNames].some((n) => norm(n) && (printed === norm(n) || printed.includes(norm(n)))));
-    const longest = matches.sort((a, b) => norm(b.name).length - norm(a.name).length);
-    if (longest.length === 1 || (longest.length > 1 && norm(longest[0].name).length > norm(longest[1].name).length)) patch.productSlug = longest[0].slug;
+    // The matched name of each product (its longest name found in the printed one).
+    const hit = (p: ProductInfo) => [p.name, ...p.alternateNames].map(norm).filter((n) => n && (printed === n || printed.includes(n))).sort((a, b) => b.length - a.length)[0] ?? "";
+    const longest = matches.sort((a, b) => hit(b).length - hit(a).length);
+    // Unambiguous only when every other match is part of the best one ("BPC-157" inside "BPC-157 / TB-500 Blend"). Two
+    // separate product names in the printed name (a blend printed as "CJC-1295 no DAC/Ipamorelin") are never resolved
+    // to one of them (Remediation: that picked a single-compound product for a blend certificate).
+    const clear = longest.length === 1 || (longest.length > 1 && longest.slice(1).every((p) => hit(longest[0]).includes(hit(p)) && hit(longest[0]).length > hit(p).length));
+    if (clear) patch.productSlug = longest[0].slug;
     else if (longest.length > 1) report.notes.push(`"${values.compoundName}" matches more than one product (${longest.map((p) => p.name).join(", ")}); choose one.`);
     else report.notes.push(`"${values.compoundName}" doesn't match any product name or alias; choose the product.`);
   }
@@ -244,7 +439,7 @@ async function proposeFromText(text: string, pageCount: number | null, hasTextLa
   }
   // The laboratory: a registered laboratory whose name appears in the document, if exactly one does; otherwise the
   // extracted name, if it matches exactly one registered laboratory.
-  const inText = ctx.labs.filter((l) => norm(text).includes(norm(l.name)));
+  const inText = labsInText;
   if (inText.length === 1) {
     patch.laboratoryId = inText[0].id;
     // Provenance: the line that names the registered laboratory.
@@ -262,6 +457,20 @@ async function proposeFromText(text: string, pageCount: number | null, hasTextLa
     if (values[key]) (patch as Record<string, unknown>)[key] = values[key];
   }
   if (tests.length) patch.testResults = tests;
+  // Structured purity / quantity (always set when extraction ran on a text layer, so "not located" is recorded as such).
+  if (hasTextLayer) {
+    patch.purityData = purityData;
+    patch.quantityData = resolveComponents(quantityData, patch.strengthId, patch.productSlug, ctx);
+  }
+  // Data limits (Remediation final corrections, Section 2): extraction never stores more than the editor could save
+  // again. If a document ever exceeded a limit, NONE of its findings / purity / quantity structures are recorded (never
+  // a part of them) and the reason is shown; the values stay readable in the PDF for manual entry.
+  const problem = structuredLimitProblem({ testResults: patch.testResults, purityData: patch.purityData, quantityData: patch.quantityData });
+  if (problem) {
+    delete patch.testResults; delete patch.purityData; delete patch.quantityData;
+    report.rejected.push({ field: "laboratory findings, purity and quantity", value: "(whole structure)", reason: `none recorded (never a part) — ${problem.replace(" Nothing was saved — no data was cut.", "")} Enter them by hand from the PDF` });
+    report.notes.push(`Not recorded automatically: ${problem}`);
+  }
   return { report, lotNumber: values.lotNumber ?? null, patch };
 }
 
@@ -273,8 +482,14 @@ function splitProposals(record: CoaRecord, patch: RecordPatch, report: Extractio
   const apply: Record<string, unknown> = {};
   const discrepancies: NonNullable<ExtractionReport["discrepancies"]> = [];
   const sourceOf = (k: string) => report.found[k === "strengthId" || k === "sizeLabel" ? "strength" : k === "productSlug" ? "compoundName" : k === "laboratoryId" ? "laboratoryName" : k]?.source ?? "";
+  // Findings, purity and quantity: merged item by item (Remediation; removed items never come back).
+  const structured = mergeStructured(record, patch, report);
+  Object.assign(apply, structured.apply);
+  discrepancies.push(...structured.discrepancies);
+  // The legacy single fields follow the structured data (derive) — not compared on their own.
+  const structuredKeys = ["testResults", "purityData", "quantityData", ...(patch.purityData ? ["purityResult", "purityPercent"] : []), ...(patch.quantityData ? ["quantityResult", "quantityMg"] : [])];
   for (const [k, v] of Object.entries(patch)) {
-    if (opts.skip?.includes(k)) continue;
+    if (opts.skip?.includes(k) || structuredKeys.includes(k)) continue;
     const current = (record as Record<string, unknown>)[k];
     const same = sameValue(current, v);
     if (same) continue;
@@ -345,7 +560,7 @@ export async function uploadCertificate(bytes: Uint8Array, fileName: string, isT
     const r = dup.recordId ? ctx.records.find((x) => x.id === dup.recordId) : null;
     return { ok: false, status: 409, error: "This exact PDF has already been uploaded.", recordId: dup.recordId ?? undefined, conflict: r ? conflictOf("duplicate_pdf", r) : undefined };
   }
-  const { report, lotNumber: extractedLot, patch } = await proposeFromText(inspection.text, inspection.pageCount, inspection.hasTextLayer, ctx);
+  const { report, lotNumber: extractedLot, patch } = await proposeFromText(inspection.text, inspection.pageCount, inspection.hasTextLayer, ctx, inspection.lines);
   const liveIn = (lot: string) => ctx.records.filter((r) => !r.deletedAt && r.lotNumber && lotKeyOf(r.lotNumber) === lotKeyOf(lot));
 
   // The lot this record belongs to.
@@ -419,7 +634,7 @@ export async function uploadCorrection(recordId: string, bytes: Uint8Array, file
   const dup = await findFileBySha(sha256(bytes));
   if (dup) return { ok: false, status: 409, error: "This exact PDF has already been uploaded.", recordId: dup.recordId ?? undefined };
   const ctx = await context();
-  const { report, lotNumber, patch } = await proposeFromText(inspection.text, inspection.pageCount, inspection.hasTextLayer, ctx);
+  const { report, lotNumber, patch } = await proposeFromText(inspection.text, inspection.pageCount, inspection.hasTextLayer, ctx, inspection.lines);
   if (lotNumber && lotKeyOf(lotNumber) !== lotKeyOf(record.lotNumber ?? "")) report.notes.push(`The corrected PDF prints lot ${lotNumber}, not ${record.lotNumber ?? "—"}. A correction keeps the lot; check the document.`);
   if (patch.labReportId && norm(patch.labReportId) !== norm(record.labReportId)) report.notes.push(`The corrected PDF carries report number ${patch.labReportId} (was ${record.labReportId ?? "—"}). It replaces the old one when the correction is published.`);
   const { apply, discrepancies } = splitProposals(record, patch, report, { skip: IDENTITY_FIELDS });
@@ -456,7 +671,7 @@ async function reextract(record: CoaRecord, actor: string): Promise<{ ok: true }
   if (!inspection.ok) return { ok: false, status: 400, error: inspection.reason };
   const ctx = await context();
   const base = revision ? merged(record, revision) : record;
-  const { report, lotNumber, patch } = await proposeFromText(inspection.text, inspection.pageCount, inspection.hasTextLayer, ctx);
+  const { report, lotNumber, patch } = await proposeFromText(inspection.text, inspection.pageCount, inspection.hasTextLayer, ctx, inspection.lines);
   const published = isPublished(record);
   // Identity (product, strength, lot, laboratory) is never changed by re-extraction on a report that already has it.
   const skip = IDENTITY_FIELDS.filter((k) => (base as Record<string, unknown>)[k]);
@@ -478,7 +693,7 @@ async function reextract(record: CoaRecord, actor: string): Promise<{ ok: true }
 
 const EDITABLE = new Set([
   "lotNumber", "productSlug", "sizeLabel", "strengthId", "laboratoryId", "labReportId", "testedOn", "issuedOn", "purityResult", "purityPercent",
-  "quantityResult", "quantityMg", "appearance", "testResults", "verificationUrl",
+  "quantityResult", "quantityMg", "appearance", "testResults", "verificationUrl", "purityData", "quantityData",
 ]);
 // The association of published documentation with a product, strength and lot. An ordinary edit never moves a PUBLISHED
 // report to another one, and never takes it off the public site as a side effect: a genuine association conflict goes
@@ -493,12 +708,17 @@ const RECONFIRM = new Set(["labReportId", "verificationUrl", "laboratoryId"]);
 // Clears a laboratory-link confirmation: every part of its binding (URL, report number, PDF, laboratory) together.
 const NO_CONFIRMATION = { linkConfirmedUrl: null, linkConfirmedAt: null, linkConfirmedBy: null, linkConfirmedReportId: null, linkConfirmedFileSha: null, linkConfirmedLaboratoryId: null } as const;
 
-const optText = (v: unknown, n: number) => (v === null || v === undefined || v === "" ? null : String(v).replace(/\s+/g, " ").trim().slice(0, n) || null);
-function cleanTest(t: Record<string, unknown>): TestResult | string {
-  const name = String(t.name ?? "").trim().slice(0, 80);
+// Remediation final corrections (Section 2): text is REFUSED, never cut, past its limit (limits.ts). `what` names the
+// field in the administrator-facing message. Internal identifiers (ids, keys) are still bounded by slicing: they are
+// generated by VeriCert, not laboratory data.
+const optText = (v: unknown, kind: TextKind, what: string) => limitedText(v, kind, what);
+function cleanTest(t: Record<string, unknown>, idx = 0): TestResult | string {
+  const at = `Laboratory finding ${idx + 1}`;
+  const name = limitedText(t.name, "name", `${at} name`) ?? "";
   const status = String(t.status ?? "");
   if (!name || !(TEST_STATUSES as readonly string[]).includes(status)) return "Each test needs a name and a status.";
-  const result = optText(t.result, 200);
+  const what = `${at} (${name})`;
+  const result = optText(t.result, "result", `${what} result`);
   for (const v of [t.name, t.method, t.result, t.limit, t.unit, t.qualifier, t.reportedStatus]) if (typeof v === "string" && /[\u0000-\u001F\u007F]/.test(v)) return "A test field contains control characters.";
   const finding = parseFinding(result);
   const numeric = t.numeric === null || t.numeric === undefined || t.numeric === "" ? finding.numeric : Number(t.numeric);
@@ -506,19 +726,111 @@ function cleanTest(t: Record<string, unknown>): TestResult | string {
   return {
     key: String(t.key ?? name).toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 40),
     name,
-    method: optText(t.method, 120),
+    method: optText(t.method, "method", `${what} method`),
     result,
     status: status as TestResult["status"],
     numeric,
-    unit: optText(t.unit, 30) ?? finding.unit,
-    qualifier: optText(t.qualifier, 10) ?? finding.qualifier,
-    limit: optText(t.limit, 120),
-    reportedStatus: optText(t.reportedStatus, 40),
-    source: optText(t.source, 300),
+    unit: optText(t.unit, "unit", `${what} unit`) ?? finding.unit,
+    qualifier: (typeof t.qualifier === "string" && /^(<=?|>=?|≤|≥|ND|BLQ|LOQ)$/.test(t.qualifier.trim()) ? t.qualifier.trim() : null) ?? finding.qualifier,
+    limit: optText(t.limit, "limit", `${what} limit`),
+    reportedStatus: optText(t.reportedStatus, "status", `${what} printed status`),
+    source: optText(t.source, "source", `${what} source passage`),
+    // Remediation fields (kept only when sent; trackEdits sets origin / corrected server-side).
+    ...(t.id ? { id: String(t.id).slice(0, 60) } : {}),
+    ...(t.definitionId ? { definitionId: String(t.definitionId).slice(0, 60) } : {}),
+    ...(t.category ? { category: String(t.category).slice(0, 30) } : {}),
+    ...(t.page !== undefined && t.page !== null && Number.isInteger(Number(t.page)) ? { page: Number(t.page) } : {}),
+    ...(optText(t.footnote, "footnote", `${what} footnote`) ? { footnote: optText(t.footnote, "footnote", `${what} footnote`)! } : {}),
+    ...(optText(t.sample, "sample", `${what} sample`) ? { sample: optText(t.sample, "sample", `${what} sample`)! } : {}),
+    ...(t.origin === "extracted" || t.origin === "manual" ? { origin: t.origin } : {}),
+    ...(t.review === true ? { review: true } : {}),
+    ...(t.corrected === true ? { corrected: true } : {}),
+    // Every analyte is kept or the save is refused — never cut (the old code kept the first 80 silently).
+    ...(Array.isArray(t.analytes) && t.analytes.length
+      ? (checkCount(`Analytes under ${what}`, t.analytes.length, LIMITS.analytesPerFinding), { analytes: (t.analytes as Record<string, unknown>[]).map((a, i) => cleanAnalyte(a ?? {}, i, what)) })
+      : {}),
   };
 }
 
+const ctl = /[\u0000-\u001F\u007F]/;
+function cleanAnalyte(a: Record<string, unknown>, i: number, parent = "the finding"): Analyte {
+  const w = `Analyte ${i + 1} under ${parent}`;
+  const result = optText(a.result, "result", `${w} result`);
+  const f = parseFinding(result);
+  return {
+    id: (a.id ? String(a.id).slice(0, 60) : null) ?? `a${i + 1}`, name: (optText(a.name, "name", `${w} name`) ?? "").replace(ctl, ""), method: optText(a.method, "method", `${w} method`), result,
+    unit: optText(a.unit, "unit", `${w} unit`), loq: optText(a.loq, "loq", `${w} LOQ`), lod: optText(a.lod, "loq", `${w} LOD`), limit: optText(a.limit, "limit", `${w} limit`), reportedStatus: optText(a.reportedStatus, "status", `${w} printed status`),
+    sample: optText(a.sample, "sample", `${w} sample`), page: Number.isInteger(Number(a.page)) && a.page !== null ? Number(a.page) : null, source: optText(a.source, "source", `${w} source passage`),
+    origin: a.origin === "extracted" ? "extracted" : "manual", numeric: f.numeric, qualifier: f.qualifier, ...(a.corrected === true ? { corrected: true } : {}),
+  };
+}
+function cleanMeasurements(v: unknown, kind: string): Measurement[] | string {
+  if (!Array.isArray(v)) return `Invalid ${kind} measurements.`;
+  checkCount(`${kind === "purity" ? "Purity" : "Measured quantity"} results`, v.length, LIMITS.measurements);
+  const out: Measurement[] = [];
+  for (const [i, raw] of (v as Record<string, unknown>[]).entries()) {
+    const m = raw ?? {};
+    const w = `${kind === "purity" ? "Purity" : "Measured quantity"} result ${i + 1}`;
+    const printed = optText(m.printed, "printed", `${w} (as printed)`);
+    if (!printed) return `Each ${kind} measurement needs its printed result.`;
+    for (const x of [m.printed, m.sample, m.method, m.note, m.componentKey]) if (typeof x === "string" && ctl.test(x)) return `A ${kind} field contains control characters.`;
+    const ck = optText(m.componentKey, "name", `${w} component`);
+    out.push({
+      id: (m.id ? String(m.id).slice(0, 60) : null) ?? `${kind}-${i + 1}`, componentKey: ck ? componentKey(ck) : null, sample: optText(m.sample, "sample", `${w} sample`),
+      position: i + 1, printed, method: optText(m.method, "method", `${w} method`), page: Number.isInteger(Number(m.page)) && m.page !== null && m.page !== undefined ? Number(m.page) : null,
+      source: optText(m.source, "source", `${w} source passage`), origin: m.origin === "extracted" ? "extracted" : "manual", ...(m.review === true ? { review: true } : {}),
+      ...(m.corrected === true ? { corrected: true } : {}), ...(optText(m.note, "note", `${w} note`) ? { note: optText(m.note, "note", `${w} note`)! } : {}),
+    });
+  }
+  return out;
+}
+const statementOf = (v: unknown, what: string) => {
+  const s = v && typeof v === "object" ? (v as Record<string, unknown>) : null;
+  const printed = s ? optText(s.printed, "statement", what) : null;
+  return printed && !ctl.test(printed) ? { printed, page: Number.isInteger(Number(s!.page)) && s!.page !== null ? Number(s!.page) : null, source: optText(s!.source, "source", `${what} source passage`) } : null;
+};
+const LOCATED = ["extracted", "incomplete", "not_located", "manual"] as const;
+function cleanStructured(k: "purityData" | "quantityData", v: unknown): PurityData | QuantityData | null | string {
+  if (v === null) return null;
+  if (!v || typeof v !== "object") return `Invalid ${k}.`;
+  const o = v as Record<string, unknown>;
+  const ms = cleanMeasurements(o.measurements ?? [], k === "purityData" ? "purity" : "quantity");
+  if (typeof ms === "string") return ms;
+  const located = (LOCATED as readonly string[]).includes(String(o.located)) ? (o.located as PurityData["located"]) : "manual";
+  if (k === "purityData") return { measurements: ms, notPerformed: statementOf(o.notPerformed, "Purity 'not performed' statement"), located };
+  if (!Array.isArray(o.components ?? [])) return "Invalid quantity components.";
+  checkCount("Blend components", ((o.components as unknown[]) ?? []).length, LIMITS.components);
+  const components: QuantityComponent[] = [];
+  for (const [ci, c] of ((o.components as Record<string, unknown>[]) ?? []).entries()) {
+    const name = optText(c?.name, "name", `Blend component ${ci + 1} name`);
+    if (!name || ctl.test(name)) return "Each component needs a name.";
+    const mg = c.labeledMg === null || c.labeledMg === undefined || c.labeledMg === "" ? null : Number(c.labeledMg);
+    if (mg !== null && (!Number.isFinite(mg) || mg <= 0 || mg > 100000)) return "A labeled component quantity must be a positive number of mg.";
+    // Only a manual labeled quantity is taken from the client; catalog quantities are re-read from the catalog (derive).
+    components.push({ key: componentKey(name), name, productSlug: c.productSlug ? String(c.productSlug).slice(0, 120) : null, labeledMg: c.labeledSource === "manual" ? mg : null, labeledSource: c.labeledSource === "manual" && mg !== null ? "manual" : null });
+  }
+  return { components, measurements: ms, reportedTotal: statementOf(o.reportedTotal, "Laboratory-reported total"), notPerformed: statementOf(o.notPerformed, "Quantity 'not performed' statement"), located };
+}
+
+// A limit exceeded anywhere refuses the WHOLE save with the limit and what was submitted (limits.ts) — nothing is cut,
+// nothing is partially saved.
 function clean(input: Record<string, unknown>): { patch: RecordPatch; error?: string } {
+  try {
+    const bytes = new TextEncoder().encode(JSON.stringify(input)).length;
+    checkCount("Size of this save (bytes)", bytes, LIMITS.requestBytes);
+    return cleanFields(input);
+  } catch (e) {
+    if (e instanceof LimitError) return { patch: {} as RecordPatch, error: e.message };
+    throw e;
+  }
+}
+const SCALAR_TEXT: Record<string, [TextKind, string]> = {
+  purityResult: ["result", "Purity result"], quantityResult: ["result", "Measured quantity result"], appearance: ["result", "Appearance"],
+  lotNumber: ["sample", "Lot number"], labReportId: ["sample", "Laboratory report number"], productSlug: ["name", "Product"], sizeLabel: ["name", "Strength"],
+  strengthId: ["name", "Strength"], laboratoryId: ["name", "Laboratory"], testedOn: ["sample", "Date tested"], issuedOn: ["sample", "Date issued"],
+  verificationUrl: ["limit", "Laboratory verification link"],
+};
+function cleanFields(input: Record<string, unknown>): { patch: RecordPatch; error?: string } {
   const patch: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(input)) {
     if (!EDITABLE.has(k)) continue;
@@ -529,11 +841,19 @@ function clean(input: Record<string, unknown>): { patch: RecordPatch; error?: st
       patch[k] = n;
       continue;
     }
+    if (k === "purityData" || k === "quantityData") {
+      const c = cleanStructured(k, v);
+      if (typeof c === "string") return { patch, error: c };
+      patch[k] = c;
+      continue;
+    }
     if (k === "testResults") {
-      if (!Array.isArray(v) || v.length > 30) return { patch, error: "Invalid test results." };
+      // Remediation: a certificate's documented findings (Section 16) can exceed Phase 1's 30.
+      if (!Array.isArray(v)) return { patch, error: "Invalid test results." };
+      checkCount("Laboratory findings", v.length, LIMITS.findings);
       const tests: TestResult[] = [];
-      for (const t of v as Record<string, unknown>[]) {
-        const c = cleanTest(t ?? {});
+      for (const [ti, t] of (v as Record<string, unknown>[]).entries()) {
+        const c = cleanTest(t ?? {}, ti);
         if (typeof c === "string") return { patch, error: c };
         tests.push(c);
       }
@@ -542,9 +862,9 @@ function clean(input: Record<string, unknown>): { patch: RecordPatch; error?: st
     }
     if (v === null || v === undefined) { patch[k] = null; continue; }
     if (typeof v !== "string") return { patch, error: `${k} must be text.` };
-    const s = v.replace(/\s+/g, " ").trim().slice(0, k === "verificationUrl" ? 500 : 200);
-    if (/[\u0000-\u001F\u007F]/.test(s)) return { patch, error: `${k} contains control characters.` };
-    patch[k] = s || null;
+    if (/[\u0000-\u001F\u007F]/.test(v.replace(/[\t\r\n]/g, " "))) return { patch, error: `${k} contains control characters.` };
+    const [kind, what] = SCALAR_TEXT[k] ?? (["result", k] as [TextKind, string]);
+    patch[k] = limitedText(v, kind, what);
   }
   return { patch: patch as RecordPatch };
 }
@@ -564,10 +884,15 @@ export async function editRecord(id: string, input: Record<string, unknown>, act
   if ("strengthId" in changed && !("sizeLabel" in changed)) delete (changed as Record<string, unknown>).sizeLabel;
   if ("sizeLabel" in changed && "strengthId" in patch && !("strengthId" in changed)) delete (changed as Record<string, unknown>).sizeLabel;
   if (Object.keys(changed).length === 0) return { ok: true, record: (await adminRecord(id))! };
-  const keys = Object.keys(changed);
+  // Remediation: removed extracted items → the ledger; edited extracted items → marked corrected (server-side).
+  const tracked = trackEdits(record, changed as RecordPatch, actor);
+  Object.assign(changed, tracked.patch);
+  const keys = Object.keys(changed).filter((k) => k !== "removedItems");
   const manualFields = Array.from(new Set([...record.manualFields, ...keys]));
   const ctx = await context();
-  const diff = Object.fromEntries(keys.map((k) => [k, { from: (record as Record<string, unknown>)[k] ?? null, to: (changed as Record<string, unknown>)[k] ?? null }]));
+  const diff: Record<string, unknown> = Object.fromEntries(keys.map((k) => [k, { from: (record as Record<string, unknown>)[k] ?? null, to: (changed as Record<string, unknown>)[k] ?? null }]));
+  if (tracked.removed.length) diff.removedExtractedItems = tracked.removed.map((r) => ({ kind: r.kind, label: r.label, fingerprint: r.fingerprint }));
+  if (tracked.corrected.length) diff.correctedExtractedItems = tracked.corrected;
 
   // Published report: an ordinary edit never moves it to another product, strength or lot (see ASSOCIATION).
   if (isPublished(record) && keys.some((k) => ASSOCIATION.has(k))) {
@@ -736,7 +1061,30 @@ export async function act(id: string, action: Action, reason: string | null, act
       if (!issue) return { ok: false, status: 409, error: "There's no open identity finding with that code." };
       if (!resolution) return { ok: false, status: 400, error: "Choose how it is resolved." };
       if (note.length < 3) return { ok: false, status: 400, error: "Explain the resolution (what the document shows)." };
-      const entry = { code, message: issue.message, resolution, note, by: actor, at: new Date().toISOString() } as const;
+      // Strength (Remediation final corrections, Section 3): a strength the laboratory document prints is evidence, not
+      // a label — it is never resolved by association. Only an incorrect EXTRACTION CANDIDATE is corrected, and only to a
+      // strength the server finds printed in the stored PDF and that matches the chosen catalog strength. A document that
+      // prints no compatible strength stays blocked until the right strength is chosen.
+      let correctedValue: string | undefined;
+      if (code === "identity_strength") {
+        if (resolution !== "extraction_incorrect") return { ok: false, status: 400, error: "A strength the laboratory document prints can't be resolved by association. Choose the matching strength, or — if the extraction read the wrong line — correct it to the strength the PDF prints." };
+        // The strength the PDF prints is laboratory text: refused past 60 characters, never cut (owner Decision 6).
+        correctedValue = typeof payload.correctedValue === "string" ? payload.correctedValue.trim() : "";
+        if (correctedValue.length > 60) return { ok: false, status: 400, error: `The corrected strength is ${correctedValue.length} characters; the limit is 60. Nothing was saved — no data was cut.` };
+        if (!correctedValue || !parseStrength(correctedValue)) return { ok: false, status: 400, error: "Enter the strength exactly as the PDF prints it (for example \"10 mg\" or \"5 mg / 5 mg\")." };
+        const revision = await pendingRevision(id);
+        const target = revision ? merged(current, revision) : current;
+        const fileId = revision?.fileId ?? current.fileId;
+        const ctx = await context();
+        const file = fileId ? await readFile(fileId) : null;
+        const inspection = file ? await inspectPdf(new Uint8Array(file.bytes)) : null;
+        if (!inspection?.ok) return { ok: false, status: 409, error: "The PDF's text can't be read, so a strength correction can't be verified. Choose the matching strength." };
+        if (!printedInDocument(correctedValue, `${inspection.text}\n${inspection.layout}`)) return { ok: false, status: 422, error: `"${correctedValue}" isn't printed in the PDF. A correction must be the strength the laboratory document actually prints.` };
+        const label = target.strengthId ? ctx.products.find((p) => p.slug === target.productSlug)?.strengths.find((s) => s.id === target.strengthId)?.label ?? target.sizeLabel : target.sizeLabel;
+        const cmp = compareStrength(correctedValue, label);
+        if (cmp !== "same" && cmp !== "blend_total") return { ok: false, status: 409, error: `The PDF's "${correctedValue}" doesn't match the chosen strength ${label ?? "(none)"} — that is a genuine conflict. Choose the matching strength.` };
+      }
+      const entry: IdentityResolution = { code, message: issue.message, resolution, note, by: actor, at: new Date().toISOString(), ...(correctedValue ? { correctedValue } : {}) };
       await updateRecord(id, { identityResolutions: [...current.identityResolutions.filter((r) => r.code !== code), entry] }, actor);
       await audit(id, "identity_resolved", actor, entry);
       break;
@@ -753,7 +1101,20 @@ export async function act(id: string, action: Action, reason: string | null, act
       const disc = target.extraction?.discrepancies ?? [];
       const chosen = disc.filter((d) => fields.includes(d.field));
       if (!chosen.length) return { ok: false, status: 400, error: "Choose the extracted values to accept." };
-      const values = Object.fromEntries(chosen.map((d) => [d.field, d.extracted])) as Record<string, unknown>;
+      // Remediation: an itemized finding ("finding:…") replaces that finding; "purityData" / "quantityData" take the
+      // extracted structure. Both go through the same input cleaning as an edit.
+      const values: Record<string, unknown> = {};
+      let tests: TestResult[] | null = null;
+      for (const d of chosen) {
+        if (d.field.startsWith("finding:")) {
+          tests ??= [...target.testResults];
+          const t = { ...(d.value as TestResult), corrected: undefined, origin: "extracted" as const };
+          const i = tests.findIndex((x) => fpFinding(x) === d.field);
+          if (i >= 0) tests[i] = { ...t, id: tests[i].id ?? t.id }; else tests.push(t);
+        } else if (d.field === "purityData" || d.field === "quantityData") values[d.field] = d.value ?? null;
+        else values[d.field] = d.extracted;
+      }
+      if (tests) values.testResults = tests;
       const { patch, error } = clean(values);
       if (error) return { ok: false, status: 400, error };
       const ctx = await context();

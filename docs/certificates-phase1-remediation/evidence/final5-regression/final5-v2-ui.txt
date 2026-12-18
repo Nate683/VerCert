@@ -1,0 +1,135 @@
+PASS  [V2-UI] desktop-1366: "COMPOUNDS & PRICES" is the first phrase on load  — COMPOUNDS & PRICES
+PASS  [V2-UI] desktop-1366: the placeholder stays inside the field border (overflow ends in an ellipsis)  — {"right":404,"fieldRight":423,"ellipsis":"ellipsis"}
+PASS  [V2-UI] desktop-1366: "COMPOUNDS & PRICES" fits without clipping (149px in 154px)
+PASS  [V2-UI] desktop-1366: "SEARCH COMPOUNDS" fits without clipping (143px in 154px)
+PASS  [V2-UI] field: thin gold border (1px, brand gold at 40%) on slate blue #223255, lighter than the header navy  — {"border":"#c8a228","borderW":"1px","bg":"#223255","x":219.125,"y":96.234375,"w":204,"h":41.5,"header":"#132544"}
+PASS  [V2-UI] field background is lighter than the header navy  — {"field":0.03277162637076723,"header":0.0187893799981178}
+PASS  [V2-UI] desktop-1366: the pricing phrase lasts longer than the search phrase (≈4.8 s vs ≈2.8 s per cycle incl. fade)  — VIEW 4847 ms, SEARCH 2852/2712 ms
+PASS  [V2-UI] desktop-1366: soft fade between phrases (opacity dips)  — min opacity 0.00
+PASS  [V2-UI] desktop-1366: "COMPOUNDS & PRICES" in brand gold, uppercase  — #c9a227
+PASS  [V2-UI] desktop-1366: "SEARCH COMPOUNDS" in the navigation gray (same colour as SHOP / ABOUT links)  — #f4ecdd vs nav #f4ecdd
+PASS  [V2-UI] desktop-1366: both phrases ≥ 4.5:1 on the field  — 5.24 / 6.17
+PASS  [V2-UI] desktop-1366: header height unchanged (87px) and no horizontal scroll  — 87px
+PASS  [V2-UI] desktop-1366: rotation stops on focus (5 s unchanged)  — SEARCH COMPOUNDS
+PASS  [V2-UI] desktop-1366: typing hides the placeholder
+PASS  [V2-UI] desktop-1280: "COMPOUNDS & PRICES" is the first phrase on load  — COMPOUNDS & PRICES
+PASS  [V2-UI] desktop-1280: the placeholder stays inside the field border (overflow ends in an ellipsis)  — {"right":369,"fieldRight":388,"ellipsis":"ellipsis"}
+PASS  [V2-UI] desktop-1280: "COMPOUNDS & PRICES" fits without clipping (149px in 154px)
+PASS  [V2-UI] desktop-1280: "SEARCH COMPOUNDS" fits without clipping (143px in 154px)
+PASS  [V2-UI] desktop-1280: the pricing phrase lasts longer than the search phrase (≈4.8 s vs ≈2.8 s per cycle incl. fade)  — VIEW 4818 ms, SEARCH 2786/2814 ms
+PASS  [V2-UI] desktop-1280: soft fade between phrases (opacity dips)  — min opacity 0.01
+PASS  [V2-UI] desktop-1280: "COMPOUNDS & PRICES" in brand gold, uppercase  — #c9a227
+PASS  [V2-UI] desktop-1280: "SEARCH COMPOUNDS" in the navigation gray (same colour as SHOP / ABOUT links)  — #f4ecdd vs nav #f4ecdd
+PASS  [V2-UI] desktop-1280: both phrases ≥ 4.5:1 on the field  — 5.24 / 6.17
+PASS  [V2-UI] desktop-1280: header height unchanged (87px) and no horizontal scroll  — 87px
+PASS  [V2-UI] desktop-1280: rotation stops on focus (5 s unchanged)  — SEARCH COMPOUNDS
+PASS  [V2-UI] desktop-1280: typing hides the placeholder
+PASS  [V2-UI] phone-390: "VIEW COMPOUNDS & PRICES" is the first phrase on load  — VIEW COMPOUNDS & PRICES
+PASS  [V2-UI] phone-390: the placeholder stays inside the field border (overflow ends in an ellipsis)  — {"right":238,"fieldRight":374,"ellipsis":"ellipsis"}
+PASS  [V2-UI] phone-390: "VIEW COMPOUNDS & PRICES" fits without clipping (185px in 308px)
+PASS  [V2-UI] phone-390: "SEARCH COMPOUNDS" fits without clipping (143px in 308px)
+PASS  [V2-UI] phone-390: the pricing phrase lasts longer than the search phrase (≈4.8 s vs ≈2.8 s per cycle incl. fade)  — VIEW 4770 ms, SEARCH 2811/2812 ms
+PASS  [V2-UI] phone-390: soft fade between phrases (opacity dips)  — min opacity 0.00
+PASS  [V2-UI] phone-390: "VIEW COMPOUNDS & PRICES" in brand gold, uppercase  — #c9a227
+PASS  [V2-UI] phone-390: "SEARCH COMPOUNDS" in the navigation gray (same colour as SHOP / ABOUT links)  — #f4ecdd vs nav (nav hidden on phone; same class)
+PASS  [V2-UI] phone-390: both phrases ≥ 4.5:1 on the field  — 5.24 / 6.17
+PASS  [V2-UI] phone-390: no horizontal scroll
+PASS  [V2-UI] phone-390: rotation stops on focus (5 s unchanged)  — SEARCH COMPOUNDS
+PASS  [V2-UI] phone-390: typing hides the placeholder
+PASS  [V2-UI] phone-360: "VIEW COMPOUNDS & PRICES" is the first phrase on load  — VIEW COMPOUNDS & PRICES
+PASS  [V2-UI] phone-360: the placeholder stays inside the field border (overflow ends in an ellipsis)  — {"right":238,"fieldRight":344,"ellipsis":"ellipsis"}
+PASS  [V2-UI] phone-360: "VIEW COMPOUNDS & PRICES" fits without clipping (185px in 278px)
+PASS  [V2-UI] phone-360: "SEARCH COMPOUNDS" fits without clipping (143px in 278px)
+PASS  [V2-UI] phone-360: the pricing phrase lasts longer than the search phrase (≈4.8 s vs ≈2.8 s per cycle incl. fade)  — VIEW 4795 ms, SEARCH 2779/2819 ms
+PASS  [V2-UI] phone-360: soft fade between phrases (opacity dips)  — min opacity 0.00
+PASS  [V2-UI] phone-360: "VIEW COMPOUNDS & PRICES" in brand gold, uppercase  — #c9a227
+PASS  [V2-UI] phone-360: "SEARCH COMPOUNDS" in the navigation gray (same colour as SHOP / ABOUT links)  — #f4ecdd vs nav (nav hidden on phone; same class)
+PASS  [V2-UI] phone-360: both phrases ≥ 4.5:1 on the field  — 5.24 / 6.17
+PASS  [V2-UI] phone-360: no horizontal scroll
+PASS  [V2-UI] phone-360: rotation stops on focus (5 s unchanged)  — SEARCH COMPOUNDS
+PASS  [V2-UI] phone-360: typing hides the placeholder
+PASS  [V2-UI] desktop: empty field shows "VIEW ALL COMPOUNDS & PRICES →" (uppercase, arrow; Package 3: no count)  — VIEW ALL COMPOUNDS & PRICES →
+PASS  [V2-UI] desktop: dropdown background is charcoal (#20262d)  — #20262d
+PASS  [V2-UI] desktop: compound name is gray, not white  — #c0bcb3
+PASS  [V2-UI] desktop: strengths gray, prices brand gold (#c9a227)  — #a2a09a / #c9a227
+PASS  [V2-UI] desktop: BPC-157 strength and price exactly as the catalog  — 10mg · $64.99
+PASS  [V2-UI] desktop: thumbnail 56×56 (was 40), whole image shown (object-fit: contain), one per compound  — {"w":56,"h":56,"fit":"contain","imgs":1}
+PASS  [V2-UI] desktop: registration note present  — Select a compound to view details — free registration required.
+PASS  [V2-UI] desktop: every dropdown text ≥ 4.5:1  — 7.28, 5.28, 5.69, 5.64, 4.96
+PASS  [V2-UI] desktop: no horizontal scroll with the dropdown open
+PASS  [V2-UI] desktop: choosing a strength still goes to /register
+PASS  [V2-UI] phone: empty field shows "VIEW ALL COMPOUNDS & PRICES →" (uppercase, arrow; Package 3: no count)  — VIEW ALL COMPOUNDS & PRICES →
+PASS  [V2-UI] phone: dropdown background is charcoal (#20262d)  — #20262d
+PASS  [V2-UI] phone: compound name is gray, not white  — #c0bcb3
+PASS  [V2-UI] phone: strengths gray, prices brand gold (#c9a227)  — #a2a09a / #c9a227
+PASS  [V2-UI] phone: BPC-157 strength and price exactly as the catalog  — 10mg · $64.99
+PASS  [V2-UI] phone: thumbnail 56×56 (was 40), whole image shown (object-fit: contain), one per compound  — {"w":56,"h":56,"fit":"contain","imgs":1}
+PASS  [V2-UI] phone: registration note present  — Select a compound to view details — free registration required.
+PASS  [V2-UI] phone: every dropdown text ≥ 4.5:1  — 7.28, 5.28, 5.69, 5.64, 4.96
+PASS  [V2-UI] phone: no horizontal scroll with the dropdown open
+PASS  [V2-UI] phone: choosing a strength still goes to /register
+PASS  [V2-UI] desktop: overlay title "VIEW ALL COMPOUNDS & PRICES" on a navy header; white content (Package 3: no count)  — VIEW ALL COMPOUNDS & PRICES #132544 #ffffff
+PASS  [V2-UI] desktop: all 30 compounds, alphabetical, no thumbnails  — 30 rows, 0 images
+PASS  [V2-UI] desktop: names and strengths gray (not white), prices gold-ink, semibold  — #6a7075 #6a7075 #82673b w600
+PASS  [V2-UI] desktop: prices are the highest-contrast text in each row  — 5.31 vs 5.02/5.02
+PASS  [V2-UI] desktop: every overlay text ≥ 4.5:1  — 6.31, 7.09, 5.02, 5.02, 5.31, 4.73, 8.68
+PASS  [V2-UI] desktop: registration message + CREATE YOUR FREE ACCOUNT → /register  — CREATE YOUR FREE ACCOUNT
+PASS  [V2-UI] desktop: centred, list scrolls, no horizontal scroll, focus on close  — {"l":347,"r":1019,"t":48,"b":812}
+PASS  [V2-UI] desktop: Escape closes the overlay
+PASS  [V2-UI] desktop: CREATE YOUR FREE ACCOUNT goes to /register
+PASS  [V2-UI] phone: overlay title "VIEW ALL COMPOUNDS & PRICES" on a navy header; white content (Package 3: no count)  — VIEW ALL COMPOUNDS & PRICES #132544 #ffffff
+PASS  [V2-UI] phone: all 30 compounds, alphabetical, no thumbnails  — 30 rows, 0 images
+PASS  [V2-UI] phone: names and strengths gray (not white), prices gold-ink, semibold  — #6a7075 #6a7075 #82673b w600
+PASS  [V2-UI] phone: prices are the highest-contrast text in each row  — 5.31 vs 5.02/5.02
+PASS  [V2-UI] phone: every overlay text ≥ 4.5:1  — 6.31, 7.09, 5.02, 5.02, 5.31, 4.73, 8.68
+PASS  [V2-UI] phone: registration message + CREATE YOUR FREE ACCOUNT → /register  — CREATE YOUR FREE ACCOUNT
+PASS  [V2-UI] phone: fits the screen, list scrolls, no horizontal scroll, focus on close  — {"l":16,"r":374,"t":24,"b":820}
+PASS  [V2-UI] phone: Escape closes the overlay
+PASS  [V2-UI] phone: CREATE YOUR FREE ACCOUNT goes to /register
+PASS  [V2-UI] Coming Soon (desktop, with a date): no border; no tint (Package 3); gold-ink text; dot kept  — ["0px","0px","0px","0px","solid"]
+PASS  [V2-UI] Coming Soon (desktop, with a date): text ≥ 4.5:1 on its tint  — #82673b on #f8f8f9 → 5.01:1
+PASS  [V2-UI] Coming Soon (desktop, with a date): estimated date shown from the strength record  — Estimated availability: December 18, 2027
+PASS  [V2-UI] Coming Soon (desktop, with a date): the larger disabled Coming Soon button is unchanged  — {"text":"COMING SOON","disabled":true}
+PASS  [V2-UI] Coming Soon (desktop, without a date): no border; no tint (Package 3); gold-ink text; dot kept  — ["0px","0px","0px","0px","solid"]
+PASS  [V2-UI] Coming Soon (desktop, without a date): text ≥ 4.5:1 on its tint  — #82673b on #f8f8f9 → 5.01:1
+PASS  [V2-UI] Coming Soon (desktop, without a date): no date invented  — none
+PASS  [V2-UI] Coming Soon (desktop, without a date): the larger disabled Coming Soon button is unchanged  — {"text":"COMING SOON","disabled":true}
+PASS  [V2-UI] Coming Soon (phone, with a date): no border; no tint (Package 3); gold-ink text; dot kept  — ["0px","0px","0px","0px","solid"]
+PASS  [V2-UI] Coming Soon (phone, with a date): text ≥ 4.5:1 on its tint  — #82673b on #f8f8f9 → 5.01:1
+PASS  [V2-UI] Coming Soon (phone, with a date): estimated date shown from the strength record  — Estimated availability: December 18, 2027
+PASS  [V2-UI] Coming Soon (phone, with a date): the larger disabled Coming Soon button is unchanged  — {"text":"COMING SOON","disabled":true}
+PASS  [V2-UI] Coming Soon (phone, without a date): no border; no tint (Package 3); gold-ink text; dot kept  — ["0px","0px","0px","0px","solid"]
+PASS  [V2-UI] Coming Soon (phone, without a date): text ≥ 4.5:1 on its tint  — #82673b on #f8f8f9 → 5.01:1
+PASS  [V2-UI] Coming Soon (phone, without a date): no date invented  — none
+PASS  [V2-UI] Coming Soon (phone, without a date): the larger disabled Coming Soon button is unchanged  — {"text":"COMING SOON","disabled":true}
+PASS  [V2-UI] signed-in search unchanged: its own placeholder and styling (not the slate/gold field), same 204px slot  — {"placeholder":"Search name or CAS #","bg":"oklab(0.944505 0.00154915 0.0212568 / 0.1)","border":"oklab(0.944505 0.00154915 0.0212568 / 0.2)","w":204,"publicBox":0}
+
+MEASUREMENTS
+  placeholder desktop-1366: "COMPOUNDS & PRICES" 149px of text in 154px of space → fits (5px spare)
+  placeholder desktop-1366: "SEARCH COMPOUNDS" 143px of text in 154px of space → fits (11px spare)
+  field border (gold 40%) vs header: 2:1 (decorative; the field is also identified by its slate background and icon)
+  desktop-1366 placeholder "COMPOUNDS & PRICES": #c9a227 on #223255 → 5.24:1
+  desktop-1366 placeholder "SEARCH COMPOUNDS": #b5b5b4 on #223255 → 6.17:1
+  placeholder desktop-1280: "COMPOUNDS & PRICES" 149px of text in 154px of space → fits (5px spare)
+  placeholder desktop-1280: "SEARCH COMPOUNDS" 143px of text in 154px of space → fits (11px spare)
+  placeholder phone-390: "VIEW COMPOUNDS & PRICES" 185px of text in 308px of space → fits (123px spare)
+  placeholder phone-390: "SEARCH COMPOUNDS" 143px of text in 308px of space → fits (165px spare)
+  phone-390 placeholder "VIEW COMPOUNDS & PRICES": #c9a227 on #223255 → 5.24:1
+  phone-390 placeholder "SEARCH COMPOUNDS": #b5b5b4 on #223255 → 6.17:1
+  placeholder phone-360: "VIEW COMPOUNDS & PRICES" 185px of text in 278px of space → fits (93px spare)
+  placeholder phone-360: "SEARCH COMPOUNDS" 143px of text in 278px of space → fits (135px spare)
+  dropdown "VIEW ALL … →" (gold 85%): #b09028 on #20262d → 4.96:1
+  dropdown compound name (white 75%): #c0bcb3 on #292e34 → 7.28:1
+  dropdown strength (white 60%): #a2a09a on #292e34 → 5.28:1
+  dropdown price (brand gold): #c9a227 on #292e34 → 5.69:1
+  dropdown registration note (white 60%): #9f9d97 on #20262d → 5.64:1
+  overlay title (brand gold on navy): #c9a227 on #132544 → 6.31:1
+  overlay close × (white 70% on navy): #b1b1af on #132544 → 7.09:1
+  overlay compound name (--muted, medium): #6a7075 on #ffffff → 5.02:1
+  overlay strength (--muted): #6a7075 on #ffffff → 5.02:1
+  overlay price (--gold-ink, semibold): #82673b on #ffffff → 5.31:1
+  overlay registration text (--muted on --surface): #6a7075 on #f8f8f9 → 4.73:1
+  overlay CTA (black on brand gold): #000000 on #c9a227 → 8.68:1
+  Coming Soon badge text (--gold-ink on the gold 10% tint over the panel): #82673b on #f8f8f9 → 5.01:1
+
+[V2-UI] 105 passed, 0 failed (105 checks)

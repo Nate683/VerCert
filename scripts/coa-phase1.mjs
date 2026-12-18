@@ -13,7 +13,8 @@
 //     identity_resolutions JSONB     resolved identity findings (extraction incorrect / documented association)
 //     link_confirmed_laboratory_id   the laboratory record a laboratory-link confirmation was made under (Section 15.4)
 // - coa_revisions:
-//     approved_at, approved_by       a corrected report's own explicit approval (Section 25.1)
+//     approved_at, approved_by       the revision's own explicit approval — required for EVERY revision of a published
+//                                    report, a corrected report or an ordinary edit (Sections 24, 25.1; final corrections)
 // - coa_lots:
 //     strength_id → product_strengths(id) ON DELETE RESTRICT (+ index): the lot's permanent strength
 //     effective_ordering_at, effective_reason, effective_set_by, effective_set_at: a late historical entry's effective

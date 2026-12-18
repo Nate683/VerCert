@@ -1,7 +1,14 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import type { ExtractionReport, TestResult, TestStatus } from "./types";
+import type { ExtractionReport, Measurement, PurityData, QuantityData, TestResult, TestStatus } from "./types";
 import { KNOWN_TESTS } from "./types";
+import { DEFAULT_LIBRARY, definitionById, matchTestName, type Library } from "./library";
+import { layoutText, linesFromItems, linesFromText, type Line, type PdfItem } from "./layout";
+import { readStructured, type SMeasure, type Structured } from "./structured";
+import { componentKey, summary } from "./measurements";
+
+// The structured layer's version, recorded on every extraction report (Phase 1 Remediation).
+export const ENGINE = "structured-1";
 
 // Reads certificate data out of an uploaded PDF. Server-only.
 //
@@ -14,7 +21,7 @@ import { KNOWN_TESTS } from "./types";
 // How that is enforced, rather than hoped for:
 // 1. The PDF's text layer is extracted deterministically (PDF.js via unpdf). The original bytes are not modified —
 //    PDF.js works on a copy.
-// 2. Values are proposed either by AI (Claude, when ANTHROPIC_API_KEY is set) or by fixed label rules. The AI must
+// 2. Values are proposed either by AI (Claude, only when ANTHROPIC_API_KEY is set AND COA_AI_EXTRACTION_ENABLED=true) or by fixed label rules. The AI must
 //    return, for every value, the exact passage it copied it from.
 // 3. A gate accepts a proposed value only if that passage occurs in the extracted text AND the value occurs inside
 //    that passage. Anything else is discarded and reported, so a value the model made up can't reach the record.
@@ -28,8 +35,10 @@ import { KNOWN_TESTS } from "./types";
 export const MAX_PDF_BYTES = 4 * 1024 * 1024; // Vercel functions accept request bodies up to 4.5 MB
 export const MAX_PDF_PAGES = 40;
 
+// text: the page-marked text layer (unchanged since Phase 1; stored with the file). lines / layout (Remediation): the
+// same pages rebuilt from PDF.js's item positions — lines and table columns — for the structured reader.
 export type PdfInspection =
-  | { ok: true; pageCount: number; text: string; hasTextLayer: boolean }
+  | { ok: true; pageCount: number; text: string; hasTextLayer: boolean; lines: Line[]; layout: string }
   | { ok: false; reason: string };
 
 // Validates an upload by content, not by name: size, the PDF header and trailer, and that PDF.js can open and
@@ -42,7 +51,7 @@ export async function inspectPdf(bytes: Uint8Array): Promise<PdfInspection> {
   const tail = Buffer.from(bytes.subarray(Math.max(0, bytes.byteLength - 2048))).toString("latin1");
   if (!tail.includes("%%EOF")) return { ok: false, reason: "The PDF is incomplete (no end-of-file marker)." };
   try {
-    const { getDocumentProxy, extractText } = await import("unpdf");
+    const { getDocumentProxy, extractText, extractTextItems } = await import("unpdf");
     const doc = await getDocumentProxy(new Uint8Array(bytes)); // a copy: PDF.js may detach the buffer it is given
     const pageCount = doc.numPages;
     if (pageCount < 1) return { ok: false, reason: "The PDF has no pages." };
@@ -50,7 +59,10 @@ export async function inspectPdf(bytes: Uint8Array): Promise<PdfInspection> {
     const { text } = await extractText(doc, { mergePages: false });
     const joined = (text as string[]).map((t, i) => `[Page ${i + 1}]\n${t}`).join("\n\n");
     const hasTextLayer = (text as string[]).join("").replace(/\s/g, "").length >= 20;
-    return { ok: true, pageCount, text: joined, hasTextLayer };
+    // Every page, with positions (Remediation): the structured reader works from these.
+    const { items } = await extractTextItems(doc);
+    const lines = linesFromItems(items as PdfItem[][]);
+    return { ok: true, pageCount, text: joined, hasTextLayer, lines, layout: layoutText(lines) };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (/password/i.test(msg)) return { ok: false, reason: "The PDF is password-protected. Upload an unprotected copy from the laboratory." };
@@ -89,11 +101,29 @@ const FIELD_LABELS: Record<ExtractField, string> = {
   verificationUrl: "verification link",
 };
 
+export type ProposedAnalyte = { name: string; result: string | null; unit: string | null; loq: string | null; lod: string | null; limit: string | null; status: string | null; sample: string | null; method: string | null; page?: number | null; source: string };
 export type Proposal = {
   fields: Partial<Record<ExtractField, { value: string; source: string } | null>>;
   // limit / status: the reported specification and the laboratory's own status word, when printed with the result.
-  tests: { name: string; method: string | null; result: string; source: string; limit?: string | null; status?: string | null }[];
+  // Remediation (optional): the library definition, analytes (result may then be null), page, sample, footnote.
+  tests: {
+    name: string; method: string | null; result: string | null; source: string; limit?: string | null; status?: string | null;
+    definitionId?: string | null; analytes?: ProposedAnalyte[]; page?: number | null; sample?: string | null; footnote?: string | null;
+  }[];
+  // Remediation: every dated candidate under a recognised label (all of them, so a conflict is visible).
+  dates?: Structured["dates"];
+  // Remediation: every purity / quantity measurement read from a results table.
+  measures?: Pick<Structured, "purity" | "quantity" | "quantityTotal" | "quantityNotPerformed" | "purityNotPerformed">;
+  unrecognized?: Structured["unrecognized"];
 };
+
+// The printed identity values the identity checks compare with the record (validate.ts): never dropped or replaced by
+// an AI proposal when the deterministic label rules read them (extractCertificate).
+const IDENTITY_FIELDS = ["compoundName", "strength", "lotNumber"] as const satisfies readonly ExtractField[];
+const IDENTITY_LABELS: Record<(typeof IDENTITY_FIELDS)[number], string> = { compoundName: "Compound", strength: "Strength", lotNumber: "Lot" };
+const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
+
+export type GateOptions = { library?: Library; dateOrder?: "MDY" | "DMY" | null; lines?: Line[] | null };
 
 const squash = (s: string) =>
   s
@@ -125,8 +155,9 @@ function iso(y: number, m: number, d: number): string | null {
 }
 
 // A printed date → YYYY-MM-DD, only when the format leaves no doubt. "03/04/2026" could be March 4 or April 3, so
-// it returns { ambiguous: true } and the field stays empty.
-export function parsePrintedDate(printed: string): { date: string } | { ambiguous: true } | null {
+// it returns { ambiguous: true } and the field stays empty — unless `order` is established (Remediation: the
+// laboratory's configured date order, or an unambiguous date printed in the same numeric format on the same document).
+export function parsePrintedDate(printed: string, order: "MDY" | "DMY" | null = null): { date: string } | { ambiguous: true } | null {
   const s = printed.trim();
   let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
   if (m) { const d = iso(+m[1], +m[2], +m[3]); return d ? { date: d } : null; }
@@ -136,6 +167,8 @@ export function parsePrintedDate(printed: string): { date: string } | { ambiguou
     if (a > 12 && b <= 12) { const d = iso(y, b, a); return d ? { date: d } : null; }
     if (b > 12 && a <= 12) { const d = iso(y, a, b); return d ? { date: d } : null; }
     if (a === b) { const d = iso(y, a, b); return d ? { date: d } : null; }
+    if (order === "MDY") { const d = iso(y, a, b); return d ? { date: d } : null; }
+    if (order === "DMY") { const d = iso(y, b, a); return d ? { date: d } : null; }
     return { ambiguous: true };
   }
   m = s.match(/^(\d{1,2})[\s-]+([A-Za-z]{3,9})\.?[\s,-]+(\d{4})$/);
@@ -263,11 +296,73 @@ export function applyGate(
   method: ExtractionReport["method"],
   model: string | null,
   pageCount: number | null,
-  hasTextLayer: boolean
-): { report: ExtractionReport; values: Partial<Record<ExtractField, string>>; tests: TestResult[] } {
-  const report: ExtractionReport = { method, model, at: new Date().toISOString(), pageCount, hasTextLayer, found: {}, missing: [], rejected: [], notes: [] };
+  hasTextLayer: boolean,
+  opts: GateOptions = {}
+): { report: ExtractionReport; values: Partial<Record<ExtractField, string>>; tests: TestResult[]; purityData: PurityData; quantityData: QuantityData } {
+  const lib = opts.library ?? DEFAULT_LIBRARY;
+  const report: ExtractionReport = { method, model, at: new Date().toISOString(), pageCount, hasTextLayer, found: {}, missing: [], rejected: [], notes: [], engine: ENGINE, pages: {} };
   const values: Partial<Record<ExtractField, string>> = {};
+  const pageOf = (source: string): number | null => {
+    if (!opts.lines) return null;
+    // Compared without spaces and cell separators: the text layer joins a line's cells with nothing, the layout with " | ".
+    const flat = (x: string) => squash(x).replace(/[\s|]/g, "");
+    const first = flat(source.split("\n")[0]);
+    if (!first) return null;
+    return opts.lines.find((l) => flat(l.text) === first)?.page ?? opts.lines.find((l) => flat(l.text).includes(first) || first.includes(flat(l.text)))?.page ?? null;
+  };
+  // Day/month order for a numeric date with both parts ≤ 12: the laboratory's configured order, else the order an
+  // unambiguous date in the same numeric format on the same document establishes (e.g. "9/25/2026" → month first).
+  // Two dates that establish different orders establish nothing.
+  const evidence = (() => {
+    const found = new Set<"MDY" | "DMY">();
+    for (const d of proposal.dates ?? []) {
+      const m = d.printed.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+      if (!m) continue;
+      if (+m[1] > 12 && +m[2] <= 12) found.add("DMY");
+      if (+m[2] > 12 && +m[1] <= 12) found.add("MDY");
+    }
+    return found.size === 1 ? { order: [...found][0], from: (proposal.dates ?? []).find((d) => /^\d{1,2}[/.-]\d{1,2}[/.-]\d{4}$/.test(d.printed) && parsePrintedDate(d.printed) && !("ambiguous" in (parsePrintedDate(d.printed) ?? {})))?.printed ?? "" } : null;
+  })();
+  const dateOrder = opts.dateOrder ?? evidence?.order ?? null;
+  const orderNote = opts.dateOrder ? `day/month order from the laboratory's setting (${opts.dateOrder})` : evidence ? `day/month order established by "${evidence.from}" on the same document` : null;
+  report.dateCandidates = [];
   for (const field of FIELDS) {
+    // Dates (Remediation): every candidate under a recognised label is considered; agreement → the date; different
+    // dates → a conflict for the administrator (the field stays empty; nothing is chosen silently).
+    if ((field === "testedOn" || field === "issuedOn") && proposal.dates?.some((d) => d.field === field)) {
+      const resolved: { date: string; c: Structured["dates"][number] }[] = [];
+      let ambiguous: Structured["dates"][number] | null = null;
+      for (const c of proposal.dates.filter((d) => d.field === field)) {
+        if (!groundedIn(text, c.printed, c.source).ok || !boundedIn(c.source, c.printed)) { report.rejected.push({ field: FIELD_LABELS[field], value: c.printed, reason: "the quoted passage isn't in the document's text" }); continue; }
+        const plain = parsePrintedDate(c.printed);
+        const d = parsePrintedDate(c.printed, dateOrder);
+        const note = plain && "ambiguous" in plain && d && "date" in d ? orderNote ?? undefined : undefined;
+        report.dateCandidates.push({ field, printed: c.printed, date: d && "date" in d ? d.date : null, label: c.label, page: c.page, source: c.source, ...(note ? { note } : {}) });
+        if (d && "date" in d) resolved.push({ date: d.date, c });
+        else if (d && "ambiguous" in d) ambiguous = c;
+      }
+      const distinct = [...new Set(resolved.map((r) => r.date))];
+      // An unresolved ambiguous candidate that can't be the resolved date in either order is a conflicting date.
+      if (distinct.length === 1 && ambiguous) {
+        const either = [parsePrintedDate(ambiguous.printed, "MDY"), parsePrintedDate(ambiguous.printed, "DMY")].map((d) => (d && "date" in d ? d.date : null));
+        if (!either.includes(distinct[0])) {
+          resolved.push({ date: `${ambiguous.printed} (day/month order unknown)`, c: ambiguous });
+          distinct.push(`${ambiguous.printed} (day/month order unknown)`);
+        }
+      }
+      if (distinct.length === 1) {
+        values[field] = distinct[0];
+        report.found[field] = { value: resolved[0].c.printed, source: resolved[0].c.source };
+        report.pages![field] = resolved[0].c.page;
+      } else if (distinct.length > 1) {
+        report.rejected.push({ field: FIELD_LABELS[field], value: resolved.map((r) => r.c.printed).join(" / "), reason: `conflicting ${FIELD_LABELS[field]}s are printed (${resolved.map((r) => `${r.c.label}: ${r.c.printed}${r.c.page ? `, page ${r.c.page}` : ""}`).join("; ")}) — choose the correct one from the PDF` });
+        report.missing.push(FIELD_LABELS[field]);
+      } else {
+        if (ambiguous) report.rejected.push({ field: FIELD_LABELS[field], value: ambiguous.printed, reason: "day and month order is ambiguous — enter the date by hand (or set the laboratory's date order)" });
+        report.missing.push(FIELD_LABELS[field]);
+      }
+      continue;
+    }
     const p = proposal.fields[field];
     if (!p || !p.value?.trim()) { report.missing.push(FIELD_LABELS[field]); continue; }
     const g = groundedIn(text, p.value, p.source);
@@ -277,7 +372,7 @@ export function applyGate(
     const c = !ctx.ok ? ctx : !boundedIn(p.source, value) ? { ok: false as const, reason: "the value is only part of a longer number or identifier in the passage" } : ctx;
     if (!c.ok) { report.rejected.push({ field: FIELD_LABELS[field], value, reason: c.reason }); report.missing.push(FIELD_LABELS[field]); continue; }
     if (field === "testedOn" || field === "issuedOn") {
-      const d = parsePrintedDate(value);
+      const d = parsePrintedDate(value, opts.dateOrder ?? null);
       if (!d) { report.rejected.push({ field: FIELD_LABELS[field], value, reason: "not a date format the system reads without guessing" }); report.missing.push(FIELD_LABELS[field]); continue; }
       if ("ambiguous" in d) { report.rejected.push({ field: FIELD_LABELS[field], value, reason: "day and month order is ambiguous — enter the date by hand" }); report.missing.push(FIELD_LABELS[field]); continue; }
       values[field] = d.date;
@@ -290,45 +385,145 @@ export function applyGate(
     }
     values[field] = value;
     report.found[field] = { value, source: p.source };
+    report.pages![field] = pageOf(p.source);
   }
   const tests: TestResult[] = [];
+  type GatedAnalyte = NonNullable<Proposal["tests"][number]["analytes"]>[number];
+  const toAnalytes = (list: GatedAnalyte[], key: string, method: string | null, start: number): NonNullable<TestResult["analytes"]> =>
+    list.map((a, i) => ({
+      id: `${key}-a${start + i + 1}`, name: a.name, method: a.method ?? method, result: a.result, unit: a.unit, loq: a.loq, lod: a.lod,
+      limit: a.limit, reportedStatus: a.status, sample: a.sample, page: a.page ?? null, source: a.source, origin: "extracted" as const,
+      ...(({ numeric, qualifier }) => ({ numeric, qualifier }))(parseFinding(a.result)),
+    }));
   for (const t of proposal.tests) {
-    const g = groundedIn(text, t.result, t.source);
+    const label = `test "${t.name}"`;
     const n = groundedIn(text, t.name, t.source);
-    if (!g.ok || !n.ok) { report.rejected.push({ field: `test "${t.name}"`, value: t.result, reason: !n.ok ? n.reason : (g as { reason: string }).reason }); continue; }
-    if (!boundedIn(t.source, t.result)) { report.rejected.push({ field: `test "${t.name}"`, value: t.result, reason: "the result is only part of a longer number in the passage" }); continue; }
-    const key = testKey(t.name);
-    if (key === "purity" || /purity|hplc|quantity|content|assay/.test(squash(t.name))) continue; // their own fields
-    if (tests.some((x) => x.key === key)) continue;
+    if (!n.ok) { report.rejected.push({ field: label, value: t.result ?? t.name, reason: n.reason }); continue; }
+    // Analytes: each must be in its own quoted passage, whole-token.
+    const analytes = (t.analytes ?? []).filter((a) => {
+      const ok = a.result !== null && groundedIn(text, a.name, a.source).ok && groundedIn(text, a.result, a.source).ok && boundedIn(a.source, a.result);
+      if (!ok) report.rejected.push({ field: `${label} analyte "${a.name}"`, value: a.result ?? "", reason: "the analyte's result isn't in its quoted passage" });
+      return ok;
+    });
+    if (t.result !== null) {
+      const g = groundedIn(text, t.result, t.source);
+      if (!g.ok) { report.rejected.push({ field: label, value: t.result, reason: g.reason }); continue; }
+      if (!boundedIn(t.source, t.result)) { report.rejected.push({ field: label, value: t.result, reason: "the result is only part of a longer number in the passage" }); continue; }
+    } else if (!analytes.length) continue; // a section row with no readable analytes: nothing is recorded
+    // The finding's definition: the one the reader matched, else the printed name through the library (built-in and
+    // custom aliases), else a slug of the printed name (an unrecognised test, kept as printed).
+    const m = t.definitionId ? { id: t.definitionId, dedicated: null } : matchTestName(lib, t.name);
+    if (m?.dedicated) continue; // purity / quantity: their own structures
+    const def = m ? definitionById(lib, m.id) : null;
+    if (def?.dedicated) continue; // appearance: its own field
+    if (!def && /purity|hplc|quantity|content|assay/.test(squash(t.name))) continue; // their own fields (Phase 1 rule)
+    const key = def?.id ?? testKey(t.name);
+    const method = t.method?.trim() || null;
+    const sample = t.sample?.trim() || null;
+    // One finding per definition + method + sample: an identity finding by HPLC and one by LC-MS are two findings; the
+    // same finding read twice (rules and AI) is one.
+    const same = tests.find((x) => x.key === key && squash(x.method ?? "") === squash(method ?? "") && (x.sample ?? null) === sample);
+    if (same) {
+      // Remediation final corrections (Section 8): a duplicate reading is skipped, but analytes it carries that the kept
+      // finding lacks are merged into it — never dropped silently (e.g. an analyte table printed under a finding row that
+      // the reader also recorded as a finding of its own).
+      const seen = new Set((same.analytes ?? []).map((a) => `${squash(a.name)}|${a.page ?? ""}|${squash(a.source ?? "")}`));
+      const extra = analytes.filter((a) => !seen.has(`${squash(a.name)}|${a.page ?? ""}|${squash(a.source ?? "")}`));
+      if (extra.length) same.analytes = [...(same.analytes ?? []), ...toAnalytes(extra, same.key, same.method, same.analytes?.length ?? 0)];
+      continue;
+    }
+    if (!t.definitionId && !def && tests.some((x) => x.key === key)) continue;
     // The reported limit and status word are only kept when they too are in the quoted passage.
     const limit = t.limit && groundedIn(text, t.limit, t.source).ok ? t.limit.trim() : null;
     const reportedStatus = t.status && groundedIn(text, t.status, t.source).ok ? t.status.trim() : null;
-    const result = t.result.trim();
+    const result = t.result?.trim() ?? null;
+    const dupes = tests.filter((x) => x.key === key).length;
     tests.push({
       key,
-      name: KNOWN_TESTS.find((k) => k.key === key)?.name ?? t.name.trim(),
-      method: t.method?.trim() || null,
+      name: def?.name ?? (KNOWN_TESTS.find((k) => k.key === key)?.name ?? t.name.trim()),
+      method,
       result,
-      status: statusFromPrinted(result, reportedStatus),
+      // A finding reported only per analyte has no overall result: the laboratory's printed status, else review.
+      status: result === null ? (reportedStatus ? statusFromPrinted(reportedStatus, reportedStatus) : "requires_review") : statusFromPrinted(result, reportedStatus),
       ...parseFinding(result),
       limit,
       reportedStatus,
       source: t.source,
+      id: dupes ? `${key}-${dupes + 1}` : key,
+      definitionId: def?.id ?? null,
+      category: def?.category ?? null,
+      page: t.page ?? pageOf(t.source),
+      footnote: t.footnote ?? null,
+      sample,
+      origin: "extracted",
+      ...(analytes.length ? { analytes: toAnalytes(analytes, key, method, 0) } : {}),
     });
   }
-  for (const k of KNOWN_TESTS) if (!tests.some((t) => t.key === k.key)) report.notes.push(`${k.name}: not on the certificate (recorded as not performed only if you add it).`);
+  // Purity and measured quantity (Remediation): every measurement, through the same grounding and context checks.
+  const measures = (kind: "purity" | "quantity", list: SMeasure[], field: ExtractField): Measurement[] => {
+    const out: Measurement[] = [];
+    for (const s of list) {
+      const own = s.source.split("\n").find((l) => squash(l).includes(squash(s.printed))) ?? s.source;
+      const g = groundedIn(text, s.printed, own);
+      const c = g.ok ? contextCheck(field, s.printed, own) : g;
+      if (!c.ok || !boundedIn(own, s.printed)) { report.rejected.push({ field: FIELD_LABELS[field], value: s.printed, reason: !c.ok ? c.reason : "the value is only part of a longer number" }); continue; }
+      out.push({
+        id: `${kind}-${out.length + 1}`, componentKey: s.component ? componentKey(s.component) : null, sample: s.sample, position: out.length + 1, printed: s.printed,
+        method: s.method, page: s.page, source: own, origin: "extracted", ...(s.review ? { review: true, note: s.note ?? null } : {}),
+      });
+    }
+    return out;
+  };
+  const m = proposal.measures;
+  let purity = measures("purity", m?.purity ?? [], "purityResult");
+  let quantity = measures("quantity", m?.quantity ?? [], "quantityResult");
+  // No table measurement: the single labelled value the field rules accepted ("Purity (HPLC): 99.62%").
+  const single = (field: "purityResult" | "quantityResult", kind: string): Measurement[] => {
+    const f = report.found[field];
+    return f ? [{ id: `${kind}-1`, componentKey: null, sample: null, position: 1, printed: f.value, method: null, page: report.pages![field] ?? null, source: f.source, origin: "extracted" }] : [];
+  };
+  if (!purity.length) purity = single("purityResult", "purity");
+  if (!quantity.length) quantity = single("quantityResult", "quantity");
+  const rejectedOf = (field: ExtractField) => report.rejected.some((r) => r.field === FIELD_LABELS[field]);
+  const located = (ms: Measurement[], field: ExtractField) => (!ms.length ? "not_located" : ms.some((x) => x.review) || rejectedOf(field) ? "incomplete" : "extracted") as PurityData["located"];
+  const statement = (s: { printed: string; page: number; source: string } | null | undefined) =>
+    s && groundedIn(text, s.printed, s.source).ok ? { printed: s.printed, page: s.page, source: s.source } : null;
+  const names = new Map<string, string>();
+  for (const s of m?.quantity ?? []) if (s.component) names.set(componentKey(s.component), s.component);
+  const purityData: PurityData = { measurements: purity, notPerformed: statement(m?.purityNotPerformed), located: located(purity, "purityResult") };
+  const quantityData: QuantityData = {
+    components: [...names].filter(([k]) => quantity.some((q) => q.componentKey === k)).map(([key, name]) => ({ key, name, productSlug: null, labeledMg: null, labeledSource: null })),
+    measurements: quantity,
+    reportedTotal: statement(m?.quantityTotal),
+    notPerformed: statement(m?.quantityNotPerformed),
+    located: located(quantity, "quantityResult"),
+  };
+  // The single legacy fields stay in step: several measurements → each as printed with its component / sample.
+  for (const [field, ms] of [["purityResult", purity], ["quantityResult", quantity]] as const) {
+    if (ms.length > 1 || ms.some((x) => x.componentKey || x.sample) || (ms.length && !values[field])) {
+      values[field] = summary(ms, quantityData.components) ?? undefined;
+      report.found[field] = { value: values[field]!, source: [...new Set(ms.map((x) => x.source ?? ""))].join("\n") };
+      report.pages![field] = ms[0].page;
+      report.missing = report.missing.filter((x) => x !== FIELD_LABELS[field]);
+    }
+  }
+  if (proposal.unrecognized?.length) report.unrecognized = proposal.unrecognized.filter((u) => groundedIn(text, u.name, u.source).ok);
   if (!hasTextLayer) report.notes.push("The PDF has no readable text layer (it may be a scan). Nothing was extracted; enter every field from the PDF.");
-  return { report, values, tests };
+  return { report, values, tests, purityData, quantityData };
 }
 
 // --- Rule-based proposal (no AI) -----------------------------------------------------------------------------------
 
 // Label-driven extraction from the text layer: "Lot No.: ABC-123", "Purity (HPLC): 99.62%", … Used when no API key is
 // configured, and as a cross-check. Every match is taken from the text itself, then passed through the same gate.
-export function proposeByRules(text: string): Proposal {
+export function proposeByRules(text: string, opts: { lines?: Line[] | null; library?: Library } = {}): Proposal {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   // The first labelled line whose value also passes the context check for `field` (so a specification line, an
   // accreditation line or a label-claim line is skipped and a later genuine one is used).
+  // Remediation: when the text layer runs a row's cells together ("Report #:V260902-51 002Date Released:9/25/2026"),
+  // the same label is looked for in the reconstructed cells: the value is the rest of the label's cell or the next
+  // cell, and the source is the layout line (part of the grounding text).
+  const cellLines = (opts.lines ?? []).filter((l) => l.positional && l.cells.length > 1);
   const pick = (labels: RegExp, valueRe = /(.+)/, field?: ExtractField): { value: string; source: string } | null => {
     for (const line of lines) {
       const m = line.match(new RegExp(`(?:${labels.source})\\s*[:#]?\\s*(.+)$`, "i"));
@@ -337,6 +532,17 @@ export function proposeByRules(text: string): Proposal {
       if (!v || !v[1].trim()) continue;
       if (field && !contextCheck(field, v[1].trim(), line).ok) continue;
       return { value: v[1].trim(), source: line };
+    }
+    for (const line of cellLines) {
+      for (let i = 0; i < line.cells.length; i++) {
+        const m = line.cells[i].text.match(new RegExp(`^(?:${labels.source})\\s*[:#]?\\s*(.*)$`, "i"));
+        if (!m) continue;
+        const raw = m[1].trim() || line.cells[i + 1]?.text || "";
+        const v = raw.match(valueRe);
+        if (!v || !v[1].trim()) continue;
+        if (field && !contextCheck(field, v[1].trim(), `${line.cells[i].text} ${raw}`).ok) continue;
+        return { value: v[1].trim(), source: line.text };
+      }
     }
     return null;
   };
@@ -375,7 +581,8 @@ export function proposeByRules(text: string): Proposal {
     // The labeled strength: "Label claim / Labeled strength / Declared content", a client's stated quantity
     // ("LabSourced Quantity: 10 mg"), or a heading line "<compound> 10 mg".
     strength:
-      pick(/\b(?:label(?:ed)?\s*(?:claim|strength)|strength|declared\s*(?:content|amount)|(?:labsourced|client|declared|labeled|label)\s*quantity)/, /(\d+(?:\.\d+)?\s*mg)\b/i) ??
+      // Remediation: a bare "Amount:" header field is the client-declared amount (never "Amount found").
+      pick(/\b(?:label(?:ed)?\s*(?:claim|strength)|strength|declared\s*(?:content|amount)|(?:labsourced|client|declared|labeled|label)\s*quantity|amount(?=\s*:))/, /(\d+(?:\.\d+)?\s*mg)\b/i) ??
       strengthFromName,
     lotNumber: pick(/\b(?:client\s*)?(?:lot|batch)\s*(?:no\.?|number|#)?/, ID_VALUE, "lotNumber"),
     // The laboratory's own report number. Not "certificate #" (that is how accreditation lines cite the lab's
@@ -384,7 +591,9 @@ export function proposeByRules(text: string): Proposal {
     // "Laboratory: X" — but not "Laboratory ID:", "Laboratory Director", or "Laboratory Quality …".
     laboratoryName: pick(/\b(?:laboratory|testing\s*lab(?:oratory)?|issued\s*by)(?!\s*(?:id|no\.?|number|#|director|quality|manager))\s*:/),
     testedOn: pickDate(/\bdate\s*(?:of\s*)?(?:test(?:ed|ing)?|analy[sz](?:ed|is))\b/),
-    issuedOn: pickDate(/\b(?:date\s*(?:of\s*)?(?:issue|issued|reported|report)|issue\s*date|report\s*date)\b/),
+    // Remediation: "Date Released" / "Release Date" are the issue date too (the structured reader's date candidates,
+    // when present, take precedence in the gate — every candidate is compared, so a conflict is shown).
+    issuedOn: pickDate(/\b(?:date\s*(?:of\s*)?(?:issue|issued|reported|report|release|released)|(?:issue|release)\s*date|report\s*date)\b/),
     // The chromatographic purity result with its printed qualifier ("> 99%" stays "> 99%"), never a specification.
     purityResult: pick(/\b(?:purity(?:\s*\((?:hplc|uplc)\))?|hplc\s*purity)/, /((?:<=|>=|[<>≤≥])?\s*\d{1,3}(?:\.\d+)?\s*%)/, "purityResult"),
     // The measured quantity — never the client's stated, labelled or nominal quantity (that is the strength).
@@ -392,34 +601,22 @@ export function proposeByRules(text: string): Proposal {
     appearance: pick(/\bappearance/),
     verificationUrl: pick(/\b(?:verify|verification)(?:\s*(?:at|url|link))?/, /(https?:\/\/\S+)/i),
   };
-  const tests: Proposal["tests"] = [];
-  const TEST_NAME = /^(identity(?:\s*\([^)]*\))?|identification|sterility|bacterial endotoxins?|endotoxins?(?:\s*\(lal\))?|heavy metals|fentanyl(?:\s*screen(?:ing)?)?|tfa|trifluoroacetic acid|residual solvents)\b/i;
-  // 1) Tables with a header row ("Test | Method | Specification | Result | Status"): columns are mapped by their
-  //    header, so a specification column can never be read as the result.
-  const cells = (l: string) => l.split(/\s*\|\s*|\t+|\s{3,}/).map((c) => c.trim()).filter((c, i, a) => c || (i > 0 && i < a.length - 1));
-  let header: { name: number; method: number; limit: number; result: number; status: number } | null = null;
-  for (const line of lines) {
-    const c = cells(line);
-    if (c.length >= 2 && c.some((x) => /^(test|analysis|parameter|assay)s?$/i.test(x)) && c.some((x) => /^results?$/i.test(x))) {
-      const at = (re: RegExp) => c.findIndex((x) => re.test(x));
-      header = { name: at(/^(test|analysis|parameter|assay)s?$/i), method: at(/^method/i), limit: at(/^(spec|specification|limit|acceptance|criteria)/i), result: at(/^results?$/i), status: at(/^(status|conclusion|pass\s*\/\s*fail|outcome)$/i) };
-      continue;
-    }
-    if (header && c.length > header.result && TEST_NAME.test(c[header.name] ?? "")) {
-      const cell = (i: number) => (i >= 0 && c[i] ? c[i] : null);
-      const result = cell(header.result);
-      if (result) tests.push({ name: c[header.name], method: cell(header.method), result, source: line, limit: cell(header.limit), status: cell(header.status) });
-    }
-  }
-  // 2) "Name (method): result" lines.
-  for (const line of lines) {
-    const m = line.match(/^(identity|identification|sterility|bacterial endotoxins?|endotoxins?|heavy metals|fentanyl|tfa|trifluoroacetic acid|residual solvents)\b\s*(?:\(([^)]*)\))?[^:|]*:\s*(.+)$/i);
-    if (!m || tests.some((t) => testKey(t.name) === testKey(m[1]))) continue;
-    // A trailing "Limit/Specification: …" part on the same line is the limit, not the result.
-    const [res, lim] = m[3].split(/\s*[;,]?\s*(?:limit|specification|spec|acceptance criteria)\s*:\s*/i);
-    tests.push({ name: m[1], method: m[2]?.trim() || null, result: res.trim(), source: line, limit: lim?.trim() || null, status: null });
-  }
-  return { fields, tests };
+  // Findings, dates, purity and quantity measurements (Remediation): the structured reader, over every page — results
+  // tables with their columns (positional when the PDF gives positions), analyte sub-tables, continuation lines,
+  // "Name (method): result" lines, footnotes — with every printed test name resolved through the testing library
+  // (built-in definitions and aliases, and the administrator's custom ones). It replaces the Phase 1 fixed list of seven
+  // test names, which left every other finding unread.
+  const s = readStructured(opts.lines ?? linesFromText(text), opts.library ?? DEFAULT_LIBRARY);
+  const tests: Proposal["tests"] = s.findings.map((f) => ({
+    name: f.name, method: f.method, result: f.result, source: f.source, limit: f.limit, status: f.status,
+    definitionId: f.definitionId, page: f.page, sample: f.sample, footnote: f.footnote,
+    analytes: f.analytes.map((a) => ({ ...a })),
+  }));
+  if (!fields.appearance && s.appearance) fields.appearance = { value: s.appearance.printed, source: s.appearance.source };
+  return {
+    fields, tests, dates: s.dates, unrecognized: s.unrecognized,
+    measures: { purity: s.purity, quantity: s.quantity, quantityTotal: s.quantityTotal, quantityNotPerformed: s.quantityNotPerformed, purityNotPerformed: s.purityNotPerformed },
+  };
 }
 
 // --- AI proposal ---------------------------------------------------------------------------------------------------
@@ -457,9 +654,29 @@ const SYSTEM = [
   "copy identifiers completely — never shorten a lot or report number; 'Not detected' stays 'Not detected' (never a number or zero).",
 ].join(" ");
 
+// Bounded provider call (Phase 1 final refinements, Decision 1): the upload and re-extraction routes stop at 120 s
+// (maxDuration), and the SDK's own defaults (10-minute timeout, 2 retries) could outlast them — the function would then
+// be stopped before the deterministic fallback ran, and the upload would fail. One attempt plus one retry of at most
+// 40 s each keeps the label-rules fallback inside the route's time. COA_AI_TIMEOUT_MS may only LOWER the timeout
+// (used by the local mock-provider tests); it can never raise it.
+export const AI_TIMEOUT_MS = 40_000;
+export const AI_MAX_RETRIES = 1;
+export function aiTimeoutMs(): number {
+  const n = Number(process.env.COA_AI_TIMEOUT_MS);
+  return Number.isFinite(n) && n > 0 && n < AI_TIMEOUT_MS ? n : AI_TIMEOUT_MS;
+}
+
+// Certificate-specific enablement (Phase 1 production deployment, AI safeguard): sending certificate text to the AI
+// provider needs BOTH the shared credential (ANTHROPIC_API_KEY — also used by the separate Executive Assistant, which
+// this switch does not affect) AND an explicit COA_AI_EXTRACTION_ENABLED=true. Anything else — unset, empty, "1",
+// "yes", "false" — keeps certificate extraction on the deterministic label rules. Default: disabled.
+export function certificateAiEnabled(): boolean {
+  return process.env.COA_AI_EXTRACTION_ENABLED === "true" && Boolean(process.env.ANTHROPIC_API_KEY);
+}
+
 export async function proposeByAI(text: string): Promise<{ proposal: Proposal; model: string }> {
   const model = process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
-  const client = new Anthropic();
+  const client = new Anthropic({ timeout: aiTimeoutMs(), maxRetries: AI_MAX_RETRIES });
   const response = await client.beta.messages.create({
     model,
     max_tokens: 16000,
@@ -502,17 +719,43 @@ export async function proposeByAI(text: string): Promise<{ proposal: Proposal; m
 }
 
 // The whole step: AI when configured (falling back to the rules if the AI call fails), rules otherwise.
-export async function extractCertificate(text: string, pageCount: number, hasTextLayer: boolean) {
-  if (!hasTextLayer) return applyGate(text, { fields: {}, tests: [] }, "none", null, pageCount, false);
-  if (process.env.ANTHROPIC_API_KEY) {
+// Remediation: `lines` are the PDF's positional lines (inspectPdf). The grounding text is the text layer plus the
+// layout rendering of those same lines (both are derived from the PDF itself), so a value read from a reconstructed
+// table row is still proven to be in the document. The structured reader always runs (deterministic): with the AI path,
+// its findings, dates and measurements are merged into the AI proposal and everything passes the same gate.
+export async function extractCertificate(text: string, pageCount: number, hasTextLayer: boolean, opts: { lines?: Line[] | null; library?: Library; dateOrder?: "MDY" | "DMY" | null } = {}) {
+  const lines = opts.lines?.length ? opts.lines : null;
+  const ground = lines ? `${text}\n\n${layoutText(lines)}` : text;
+  const gate = { library: opts.library, dateOrder: opts.dateOrder ?? null, lines: lines ?? linesFromText(text) };
+  if (!hasTextLayer) return applyGate(text, { fields: {}, tests: [] }, "none", null, pageCount, false, gate);
+  const rules = proposeByRules(text, { lines: gate.lines, library: opts.library });
+  if (certificateAiEnabled()) {
     try {
-      const { proposal, model } = await proposeByAI(text);
-      return applyGate(text, proposal, "ai", model, pageCount, true);
+      const { proposal, model } = await proposeByAI(ground);
+      // AI assists, humans authorize (final refinements, Decision 1): the identity checks (compound, strength, lot) are
+      // run on the extracted values, so an AI that omitted or replaced the deterministic reading of a printed identity
+      // value would make a genuine conflict disappear. Where the label rules read one, it is kept; an AI value that
+      // differs is reported for the administrator, never silently preferred. The AI still fills what the rules didn't read.
+      const disagreements: string[] = [];
+      const fields = { ...proposal.fields };
+      for (const k of IDENTITY_FIELDS) {
+        const r = rules.fields[k];
+        if (!r) continue;
+        const a = proposal.fields[k];
+        if (!a || norm(a.value) !== norm(r.value)) {
+          disagreements.push(`${IDENTITY_LABELS[k]}: the label rules read "${r.value}"${a ? `; AI proposed "${a.value}"` : "; AI proposed nothing"} — the rules' reading is kept for the identity check. Check the PDF.`);
+          fields[k] = r;
+        }
+      }
+      const merged: Proposal = { ...proposal, fields, tests: [...rules.tests, ...proposal.tests], dates: rules.dates, measures: rules.measures, unrecognized: rules.unrecognized };
+      const out = applyGate(ground, merged, "ai", model, pageCount, true, gate);
+      out.report.notes.push(...disagreements);
+      return out;
     } catch (err) {
-      const out = applyGate(text, proposeByRules(text), "rules", null, pageCount, true);
+      const out = applyGate(ground, rules, "rules", null, pageCount, true, gate);
       out.report.notes.unshift(`AI extraction was unavailable (${err instanceof Error ? err.message : "error"}); label rules were used instead.`);
       return out;
     }
   }
-  return applyGate(text, proposeByRules(text), "rules", null, pageCount, true);
+  return applyGate(ground, rules, "rules", null, pageCount, true, gate);
 }

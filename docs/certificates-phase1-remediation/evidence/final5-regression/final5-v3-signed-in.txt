@@ -1,0 +1,17 @@
+PASS  [V3-SIGNED-IN] signed-in-360: header HTML identical, layout + computed styles identical, pixels 0 differing of 0
+PASS  [V3-SIGNED-IN] signed-in-360-menu: header HTML identical, layout + computed styles identical, pixels 0 differing of 0
+PASS  [V3-SIGNED-IN] signed-in-390: header HTML identical, layout + computed styles identical, pixels 49 differing of 51870
+PASS  [V3-SIGNED-IN] signed-in-390-menu: header HTML identical, layout + computed styles identical, pixels 0 differing of 0
+PASS  [V3-SIGNED-IN] signed-in-430: header HTML identical, layout + computed styles identical, pixels 42 differing of 57190
+PASS  [V3-SIGNED-IN] signed-in-430-menu: header HTML identical, layout + computed styles identical, pixels 0 differing of 0
+PASS  [V3-SIGNED-IN] signed-in-768: header HTML identical, layout + computed styles identical, pixels 0 differing of 0
+PASS  [V3-SIGNED-IN] signed-in-768-menu: header HTML identical, layout + computed styles identical, pixels 0 differing of 0
+PASS  [V3-SIGNED-IN] signed-in-1024: header HTML identical, layout + computed styles identical, pixels 0 differing of 0
+PASS  [V3-SIGNED-IN] signed-in-1024-menu: header HTML identical, layout + computed styles identical, pixels 0 differing of 0
+PASS  [V3-SIGNED-IN] signed-in-1279: header HTML identical, layout + computed styles identical, pixels 0 differing of 0
+PASS  [V3-SIGNED-IN] signed-in-1279-menu: header HTML identical, layout + computed styles identical, pixels 0 differing of 0
+PASS  [V3-SIGNED-IN] signed-in-1280: header HTML identical, layout + computed styles identical, pixels 0 differing of 0
+PASS  [V3-SIGNED-IN] signed-in-1366: header HTML identical, layout + computed styles identical, pixels 0 differing of 0
+PASS  [V3-SIGNED-IN] signed-in-1440: header HTML identical, layout + computed styles identical, pixels 0 differing of 0
+
+[V3-SIGNED-IN] 15 passed, 0 failed (15 checks)

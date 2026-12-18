@@ -1,0 +1,38 @@
+PASS  [REG] products: executive list loads
+PASS  [REG] strengths: a new strength gets a permanent id and a server-made SKU  — 200 IPAMORELIN-77MG
+PASS  [REG] strengths: opening stock row at 0 with one opening-balance movement (reconciled with no lots)
+PASS  [REG] strengths: renaming keeps the permanent id and SKU
+PASS  [REG] strengths: a duplicate strength (case/space) is refused  — 400
+PASS  [REG] product saves still can't set stock (400)
+PASS  [REG] SKU uniqueness: the database refuses a second SKU differing only in case
+PASS  [REG] stock list: every strength row has physical, reserved, available, sellable, threshold, level
+PASS  [REG] stock list: recent movements returned
+PASS  [REG] thresholds: saving records a threshold_changed movement
+PASS  [REG] levels: computed from sellable units (only quarantined stock → zero)  — 0 → zero
+PASS  [REG] thresholds: invalid value refused (400)
+PASS  [REG] movement history: newest first
+PASS  [REG] movement history: append-only (UPDATE rejected)
+PASS  [REG] overview (low-stock alerts) still loads
+PASS  [REG] storefront: home renders (200)  — 200
+PASS  [REG] storefront: catalog renders (200)  — 200
+PASS  [REG] storefront: product page renders (200)  — 200
+PASS  [REG] storefront: How We Test renders (200)  — 200
+PASS  [REG] catalog gate: signed-out product page still hides prices/stock
+PASS  [REG] catalog API responds  — 401
+PASS  [REG] ?strength= links still resolve  — 200
+PASS  [REG] certificates: admin list loads for staff, refused signed out
+PASS  [REG] certificates: public verify search responds  — 200
+PASS  [REG] certificates: an unknown lot page renders its not-verified message (200, unchanged since 7161af7)  — 200
+PASS  [REG] certificates: Stage 3 created no certificate records
+PASS  [REG] auth: registration works  — 200 {"ok":true,"isAffiliate":false}
+PASS  [REG] auth: login with the right password sets a session  — 200
+PASS  [REG] auth: wrong password refused  — 401
+PASS  [REG] auth: session identifies the user
+PASS  [REG] auth: a new customer account has no executive access
+PASS  [REG] ordering gate: off → 403
+PASS  [REG] checkout: research-use attestation still required (400)
+PASS  [REG] checkout: signed-out order refused (401)
+PASS  [REG] subscriptions cron still runs with its secret  — 200
+PASS  [REG] BPC-157 20mg: not reactivated (absent from this catalog copy, or inactive)  — false
+
+[REG] 36 passed, 0 failed (36 checks)

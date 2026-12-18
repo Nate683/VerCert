@@ -1,0 +1,99 @@
+database host: db.demo.invalid
+
+BEFORE
+  vc_lot_update: original (identical to scripts/stage3-sql.mjs — the expected starting point)
+  lot_certificate_alerts: absent
+  fingerprints: lots a0c74775c68554dbfcc6f1db0dfc82b3 | stock 0034ade799cb83cd401bf2989b7b2f93 | movements 89:2026-12-18T20:56:03.792Z | allocations d41d8cd98f00b204e9800998ecf8427e | orders edeb89badc2336c61a2b30e6506ebf92 | certificates d41d8cd98f00b204e9800998ecf8427e | strengths c6f24db141c30f5bef84319117ca4c57 | sellable cbd2702ea5a9dc742440e04c30140781
+  inventory lots: 34 — by kind {"reconciliation":34}, by release/testing {"quarantined/untested":34}
+  released (approved): 0; eligible for FIFO: 0; units 2372
+
+Effect of the new rule on every lot (it applies only when a lot is next RELEASED; nothing is changed on any lot now):
+  34 lot(s): not released; can NEVER be released (reconciliation lot)
+      RECON-5-AMINO-1MQ-50MG · reconciliation · quarantined/untested · VeriCert — · 49 units
+      RECON-AOD-9604-5MG · reconciliation · quarantined/untested · VeriCert — · 45 units
+      RECON-ARA-290-10MG · reconciliation · quarantined/untested · VeriCert — · 34 units
+      RECON-BAC-WATER-10ML · reconciliation · quarantined/untested · VeriCert — · 94 units
+      RECON-BPC-157-10MG · reconciliation · quarantined/untested · VeriCert — · 124 units
+      RECON-CAGRILINTIDE-10MG · reconciliation · quarantined/untested · VeriCert — · 74 units
+      RECON-CJC-1295-IPAMORELIN-BLEND-5MG/5MG · reconciliation · quarantined/untested · VeriCert — · 74 units
+      RECON-DSIP-5MG · reconciliation · quarantined/untested · VeriCert — · 34 units
+      RECON-EPITHALON-10MG · reconciliation · quarantined/untested · VeriCert — · 44 units
+      RECON-GHK-CU-100MG · reconciliation · quarantined/untested · VeriCert — · 154 units
+      RECON-GLOW-BLEND-50MG/10MG/10MG · reconciliation · quarantined/untested · VeriCert — · 64 units
+      RECON-GLUTATHIONE-1500MG · reconciliation · quarantined/untested · VeriCert — · 44 units
+      RECON-IGF-1-LR3-1MG · reconciliation · quarantined/untested · VeriCert — · 34 units
+      RECON-IPAMORELIN-10MG · reconciliation · quarantined/untested · VeriCert — · 44 units
+      RECON-KLOW-BLEND-50MG/10MG/10MG/10MG · reconciliation · quarantined/untested · VeriCert — · 74 units
+      RECON-KPV-10MG · reconciliation · quarantined/untested · VeriCert — · 94 units
+      RECON-MELANOTAN-1-10MG · reconciliation · quarantined/untested · VeriCert — · 34 units
+      RECON-MELANOTAN-2-10MG · reconciliation · quarantined/untested · VeriCert — · 44 units
+      RECON-MOTS-C-10MG · reconciliation · quarantined/untested · VeriCert — · 94 units
+      RECON-NAD-PLUS-500MG · reconciliation · quarantined/untested · VeriCert — · 74 units
+      RECON-PT-141-10MG · reconciliation · quarantined/untested · VeriCert — · 34 units
+      RECON-SELANK-11MG · reconciliation · quarantined/untested · VeriCert — · 44 units
+      RECON-SEMAX-11MG · reconciliation · quarantined/untested · VeriCert — · 44 units
+      RECON-SERMORELIN-10MG · reconciliation · quarantined/untested · VeriCert — · 44 units
+      RECON-SS-31-10MG · reconciliation · quarantined/untested · VeriCert — · 74 units
+      RECON-TB-4-10MG · reconciliation · quarantined/untested · VeriCert — · 94 units
+      RECON-TB-500-10MG · reconciliation · quarantined/untested · VeriCert — · 94 units
+      RECON-TESAMORELIN-10MG · reconciliation · quarantined/untested · VeriCert — · 74 units
+      RECON-THYMOSIN-ALPHA-1-10MG · reconciliation · quarantined/untested · VeriCert — · 44 units
+      RECON-VC2T-30MG · reconciliation · quarantined/untested · VeriCert — · 74 units
+      RECON-VC2T-60MG · reconciliation · quarantined/untested · VeriCert — · 74 units
+      RECON-VC3R-10MG · reconciliation · quarantined/untested · VeriCert — · 144 units
+      RECON-VC3R-20MG · reconciliation · quarantined/untested · VeriCert — · 144 units
+      RECON-WOLVERINE-BLEND-10MG/10MG · reconciliation · quarantined/untested · VeriCert — · 64 units
+  → lots whose status, eligibility or sellable stock changes now: 0. Released lots without a certificate (alerts): 0.
+
+Plan:
+  1. CREATE OR REPLACE FUNCTION vc_lot_update — the existing function plus the two checks below (diff)
+  2. CREATE TABLE lot_certificate_alerts + unique index (one open alert per lot)
+  Rows written to existing tables: NONE. vc_lot_eligible / vc_sellable / allocation / checkout: unchanged.
+
+--- vc_lot_update: inserted before the D4 check ---
+       -- Certificate connectivity, owner decision 6 (2026-11-27): a reconciliation lot holds recorded quantities that were
+       -- never received as a real lot, so it can never be released. Real stock is received into a real lot.
+       IF rel = 'approved' AND l.release_status <> 'approved' AND l.kind = 'reconciliation' THEN
+         RAISE EXCEPTION 'Lot % can''t be released: it is a reconciliation lot (recorded quantities never received as a real lot). Receive the stock into a lot with its VeriCert lot number.', l.lot_code USING ERRCODE = 'P0004';
+       END IF;
+--- vc_lot_update: inserted after the D4 check ---
+       -- Certificate connectivity, Phase 5 (2026-11-27): no lot is released without a PUBLISHED certificate for this
+       -- strength (permanent id) and this VeriCert lot number. Checked only on the transition to approved, so a lot that
+       -- is already released is unaffected. Drafts, pending, rejected, hidden, deleted and test records don't count.
+       IF rel = 'approved' AND l.release_status <> 'approved' AND NOT EXISTS (
+            SELECT 1 FROM coa_records r
+             WHERE r.strength_id = l.strength_id
+               AND upper(trim(r.lot_number)) = upper(trim(COALESCE(NULLIF(trim(p_vericert_lot), ''), l.vericert_lot_number)))
+               AND r.approval_status = 'approved' AND r.public_visibility = 'public' AND r.published_at IS NOT NULL
+               AND r.deleted_at IS NULL AND NOT r.is_test) THEN
+         RAISE EXCEPTION 'Lot % can''t be released: there is no published certificate for VeriCert lot % (%). Publish the certificate for this lot and strength in Certificates first.',
+           l.lot_code, COALESCE(NULLIF(trim(p_vericert_lot), ''), l.vericert_lot_number), l.sku USING ERRCODE = 'P0004';
+       END IF;
+--- new table ---
+CREATE TABLE IF NOT EXISTS lot_certificate_alerts (
+     id TEXT PRIMARY KEY,
+     lot_id TEXT NOT NULL REFERENCES inventory_lots(id) ON DELETE RESTRICT,
+     strength_id TEXT NOT NULL REFERENCES product_strengths(id) ON DELETE RESTRICT,
+     lot_code TEXT NOT NULL,
+     vericert_lot_number TEXT,
+     reason TEXT NOT NULL,
+     details JSONB,
+     created_at TEXT NOT NULL,
+     created_by TEXT NOT NULL,
+     acknowledged_at TEXT,
+     acknowledged_by TEXT,
+     acknowledgment_note TEXT,
+     CONSTRAINT lot_certificate_alerts_ack_complete CHECK (
+       (acknowledged_at IS NULL AND acknowledged_by IS NULL AND acknowledgment_note IS NULL)
+       OR (acknowledged_at IS NOT NULL AND acknowledged_by IS NOT NULL AND length(trim(acknowledgment_note)) >= 3))
+   );
+CREATE UNIQUE INDEX IF NOT EXISTS lot_certificate_alerts_one_open ON lot_certificate_alerts (lot_id) WHERE acknowledged_at IS NULL;
+
+AFTER
+  vc_lot_update: updated
+  lot_certificate_alerts: present (0 row(s))
+  fingerprints: lots a0c74775c68554dbfcc6f1db0dfc82b3 | stock 0034ade799cb83cd401bf2989b7b2f93 | movements 89:2026-12-18T20:56:03.792Z | allocations d41d8cd98f00b204e9800998ecf8427e | orders edeb89badc2336c61a2b30e6506ebf92 | certificates d41d8cd98f00b204e9800998ecf8427e | strengths c6f24db141c30f5bef84319117ca4c57 | sellable cbd2702ea5a9dc742440e04c30140781
+  inventory lots: 34 — by kind {"reconciliation":34}, by release/testing {"quarantined/untested":34}
+  released (approved): 0; eligible for FIFO: 0; units 2372
+
+Checks passed: function updated; alert table created and empty; lots, stock, movements, allocations, orders, certificates, strengths and sellable stock unchanged.

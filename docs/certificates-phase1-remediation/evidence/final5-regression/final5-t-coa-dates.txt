@@ -1,0 +1,21 @@
+PASS  [DATES] SETUP: Vanguard (local fixture laboratory) set to MDY  — {"id":"8b012c72-27c5-4f1a-b5c3-4df7dd81d06e","name":"Vanguard Laboratory","verificationHosts":[],"accreditationNote":null,"dateOrder":"MDY"}
+PASS  [DATES] D7: the other laboratory has no date order after Vanguard's was set
+PASS  [DATES] D1: Vanguard MDY — '9/25/2026' → 2026-09-25  — 2026-09-25
+PASS  [DATES] D2: Vanguard MDY — '4/11/2026' → 2026-04-11 (not 4 November)  — 2026-04-11
+PASS  [DATES] D2: the extraction says the order came from the laboratory's setting  — [{"date":"2026-04-11","note":"day/month order from the laboratory's setting (MDY)","page":1,"field":"issuedOn","label":"Date Released","source":"Date Released: | 4/11/2026","printed":"4/11/2026"}]
+PASS  [DATES] D3: no Date Tested printed → Date Tested stays empty (never copied from Date Issued)
+PASS  [DATES] D3: Date Tested '4/8/2026' → 2026-04-08 and Date Issued '4/11/2026' → 2026-04-11, independently  — 2026-04-08 2026-04-11
+PASS  [DATES] D4: '4/11/2026' (MDY → 11 April) vs '2026-11-04' printed → Date Issued left empty
+PASS  [DATES] D4: …and the conflict is listed for the administrator's review  — [{"field":"issue date","value":"4/11/2026 / 2026-11-04","reason":"conflicting issue dates are printed (Date Released: 4/11/2026, page 1; Issue Date: 2026-11-04, page 1) — choose the correct one from the PDF"}]
+PASS  [DATES] D4: agreeing dates (MDY 4/11 and 2026-04-11) are not a conflict  — 2026-04-11
+PASS  [DATES] D5: an unconfigured laboratory's '4/11/2026' is NOT read month-first — left empty
+PASS  [DATES] D5: …with the reason recorded (ambiguous day/month order)  — [{"field":"issue date","value":"4/11/2026","reason":"day and month order is ambiguous — enter the date by hand (or set the laboratory's date order)"}]
+PASS  [DATES] D5: a laboratory that isn't registered at all doesn't inherit it either
+PASS  [DATES] D5: an unconfigured laboratory's unambiguous '9/25/2026' still reads as 2026-09-25 (no order needed)  — 2026-09-25
+PASS  [DATES] D6: a document naming both laboratories gets no laboratory order (left empty)
+PASS  [DATES] D8: no date printed (Vanguard, MDY) → Date Issued and Date Tested both stay empty  — null / null
+PASS  [DATES] D8: …and the missing issue date is reported to the administrator (not silently blank)  — ["test date","issue date","quantity result","appearance","verification link"]
+PASS  [DATES] D8: a Date Released that isn't a date ('Pending QA') → Date Issued stays empty (nothing invented)  — null / null
+PASS  [DATES] PRIVACY: nothing was published
+
+[DATES] 19 passed, 0 failed (19 checks)

@@ -158,7 +158,11 @@ const advs = (r, c = ctx()) => v.validateRecord(r, c).issues.filter((i) => i.lev
   const low = baseRecord({ purityResult: "97.1%", purityPercent: 97.1 });
   check("purity outside VeriCert criteria is advisory and labelled as VeriCert's criteria, not a laboratory status", v.validateRecord(low, ctx()).issues.some((i) => i.code === "oos_purity" && /VeriCert acceptance criteria/.test(i.message)));
   const missing = baseRecord({ purityResult: null, purityPercent: null });
-  check("a missing result is 'not performed', never a pass", v.validateRecord(missing, ctx()).checks.find((c) => c.key === "purity")?.status === "not_performed");
+  // Phase 1 Remediation (Section 14): a result that is merely not located is "requires review" with "not located" wording —
+  // "not performed" is now reserved for the laboratory's own printed statement (asserted in t-coa-rem-unit.mjs).
+  // Still never a pass. Was: status === "not_performed".
+  { const c = v.validateRecord(missing, ctx()).checks.find((c) => c.key === "purity");
+    check("a missing result is never a pass — it is 'requires review', not located (Remediation: never 'not performed' unless printed)", c?.status === "requires_review" && /not located/.test(c?.detail ?? ""), J(c)); }
   const ack = v.validateRecord(failedTest, ctx()).issues.filter((i) => i.level === "advisory");
   check("acknowledgment clears the advisory gate without changing the finding", v.unacknowledged(ack, ack.map((i) => ({ code: i.code, message: i.message }))).length === 0 && failedTest.testResults[0].status === "failed");
   check("a materially changed finding needs a NEW acknowledgment", v.unacknowledged(advs(baseRecord({ testResults: [{ key: "endotoxins", name: "Bacterial endotoxins", method: null, result: "15 EU/mg", status: "failed" }] })).map((c) => ({ level: "advisory", code: c, message: "x" })), ack).length > 0);
@@ -201,7 +205,10 @@ const advs = (r, c = ctx()) => v.validateRecord(r, c).issues.filter((i) => i.lev
 {
   const r = baseRecord({ sizeLabel: "10 mg (renamed)", quantityMg: 10.84 });
   check("quantity criterion uses the strength's CURRENT label through its id", crit.evaluateCriteria(r, CRITERIA[0], "10mg").find((c) => c.key === "quantity")?.status === "passed");
-  check("measured quantity is judged against label strength — never replaced by it", crit.evaluateCriteria(baseRecord({ quantityResult: null, quantityMg: null }), CRITERIA[0], "10mg").find((c) => c.key === "quantity")?.status === "not_performed");
+  // Remediation (Section 14): without a measured quantity the label strength is never used in its place; the state is
+  // "not located" → requires review (was: "not_performed"). Never a pass.
+  { const c = crit.evaluateCriteria(baseRecord({ quantityResult: null, quantityMg: null }), CRITERIA[0], "10mg").find((c) => c.key === "quantity");
+    check("measured quantity is judged against label strength — never replaced by it (no measurement: requires review, not located)", c?.status === "requires_review" && /not located/.test(c?.detail ?? "") && !/10 mg =/.test(c?.detail ?? ""), J(c)); }
   check("a range or qualifier is never turned into a figure", crit.parseResultNumber("> 99%", "%") === null && crit.parseResultNumber("99.62 %", "%") === 99.62);
   const lab = LABS[0];
   check("URL rules: https only", !vurl.checkVerificationUrl("http://verify.northbrook-lab.test/verify/x", lab, { labReportId: "R", lotNumber: "L" }).ok);

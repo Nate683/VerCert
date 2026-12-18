@@ -1,0 +1,27 @@
+PASS  [LOT-MIG] dry run: live function is the expected original; nothing applied
+PASS  [LOT-MIG] dry run: wrote nothing
+PASS  [LOT-MIG] old gate (before): a received lot could be released without a certificate
+PASS  [LOT-MIG] apply: checks passed (function updated, table created empty, all data fingerprints unchanged)
+PASS  [LOT-MIG] apply: the previously released lot is untouched — still approved and eligible
+PASS  [LOT-MIG] reconciliation lot: can never be released, message says why  — Lot RECON-MOTS-C-10MG can't be released: it is a reconciliation lot (recorded quantities never received as a real lot). Receive the stock into a lot with its VeriCert lot number.
+PASS  [LOT-MIG] no VeriCert lot number: the existing D4 message still comes first  — A lot can't be approved without a VeriCert lot number. Enter the VeriCert lot number first.
+PASS  [LOT-MIG] no published certificate: refused, naming the VeriCert lot and SKU  — Lot LOT-00003 can't be released: there is no published certificate for VeriCert lot VC-A-BB3057 (5-AMINO-1MQ-50MG). Publish the certificate for this lot and strength in Certificates first.
+PASS  [LOT-MIG] refused lot stays unreleased and not eligible for FIFO
+PASS  [LOT-MIG] a draft (pending, hidden) certificate does not count  — Lot LOT-00003 can't be released: there is no published certificate for VeriCert lot VC-A-BB3057 (5-AMINO-1MQ-50MG). Publish the certificate for this lot and strength in Certificates first.
+PASS  [LOT-MIG] a rejected certificate does not count  — Lot LOT-00003 can't be released: there is no published certificate for VeriCert lot VC-A-BB3057 (5-AMINO-1MQ-50MG). Publish the certificate for this lot and strength in Certificates first.
+PASS  [LOT-MIG] a approved but unpublished certificate does not count  — Lot LOT-00003 can't be released: there is no published certificate for VeriCert lot VC-A-BB3057 (5-AMINO-1MQ-50MG). Publish the certificate for this lot and strength in Certificates first.
+PASS  [LOT-MIG] a deleted certificate does not count  — Lot LOT-00003 can't be released: there is no published certificate for VeriCert lot VC-A-BB3057 (5-AMINO-1MQ-50MG). Publish the certificate for this lot and strength in Certificates first.
+PASS  [LOT-MIG] a test data certificate does not count  — Lot LOT-00003 can't be released: there is no published certificate for VeriCert lot VC-A-BB3057 (5-AMINO-1MQ-50MG). Publish the certificate for this lot and strength in Certificates first.
+PASS  [LOT-MIG] a published certificate for the same lot number but a DIFFERENT strength does not count  — Lot LOT-00003 can't be released: there is no published certificate for VeriCert lot VC-A-BB3057 (5-AMINO-1MQ-50MG). Publish the certificate for this lot and strength in Certificates first.
+PASS  [LOT-MIG] published certificate for this strength + lot (case-insensitive lot match): released
+PASS  [LOT-MIG] VeriCert lot number entered in the same save as the release: certificate checked against it
+PASS  [LOT-MIG] existing justification rule still applies on top (untested lot, no reason → refused)  — Approving a lot that has not passed testing (or the reconciliation/returns lot) needs a written justification of at least 10 characters.
+PASS  [LOT-MIG] …and with a justification it is released (certificate present)
+PASS  [LOT-MIG] taking a released lot out of release still works (no new restriction)
+PASS  [LOT-MIG] an already-released lot without a certificate is not blocked by unrelated saves
+PASS  [LOT-MIG] the alert table accepts only a complete acknowledgment (note ≥ 3 chars)
+PASS  [LOT-MIG] rollback: previous function restored, empty alert table dropped
+PASS  [LOT-MIG] re-apply after rollback: clean
+PASS  [LOT-MIG] apply again (idempotent): checks still pass
+
+[LOT-MIG] 25 passed, 0 failed (25 checks)

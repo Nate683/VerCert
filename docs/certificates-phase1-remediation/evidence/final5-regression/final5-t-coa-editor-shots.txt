@@ -1,0 +1,15 @@
+PASS  [EDITOR-SHOTS] fixture uploaded through the real route  — 201
+PASS  [EDITOR-SHOTS] DESKTOP 1440: no horizontal page overflow  — {"doc":1425,"vw":1440}
+PASS  [EDITOR-SHOTS] DESKTOP 1440: editor fits the viewport width  — 32+1361 of 1440
+PASS  [EDITOR-SHOTS] DESKTOP 1440: no editor element runs past the right edge
+PASS  [EDITOR-SHOTS] DESKTOP 1440: the four core sections render (purity, quantity, totals, findings)
+SHOT e01-editor-desktop.png  1361×4523 css px
+PASS  [EDITOR-SHOTS] PHONE 390 (emulation): no horizontal page overflow  — {"doc":390,"vw":390}
+PASS  [EDITOR-SHOTS] PHONE 390 (emulation): editor fits the viewport width  — 16+358 of 390
+PASS  [EDITOR-SHOTS] PHONE 390 (emulation): no editor element runs past the right edge
+PASS  [EDITOR-SHOTS] PHONE 390 (emulation): the four core sections render (purity, quantity, totals, findings)
+SHOT e02-editor-phone.png  358×15316 css px
+PASS  [EDITOR-SHOTS] no page errors
+PASS  [EDITOR-SHOTS] PRIVACY: nothing was published
+
+[EDITOR-SHOTS] 11 passed, 0 failed (11 checks)

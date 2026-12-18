@@ -1,0 +1,21 @@
+PASS  [INTEGRITY] SETUP: three-page fixture uploads  — {"record":{"id":"2c7adf3f-6548-4da1-b1fb-f0846b3b39f5","lotNumber":"IN-45C8B0-LOT","productSlug":"kpv","compoundName":"KPV","sizeLabel":"10mg","strengthId":"c8b1c150-15b5-4e9f-a0c7-ef6017c4b86b","sku"
+PASS  [INTEGRITY] I1: all 125 analytes extracted across three pages (old cap: 80, silently)  — 125
+PASS  [INTEGRITY] I1: in printed order, none duplicated  — Solvent 001,Solvent 002,Solvent 003
+PASS  [INTEGRITY] I1: each analyte keeps its page  — 2
+PASS  [INTEGRITY] I3: 123 ND analytes stay 'ND' with no number  — 123
+PASS  [INTEGRITY] I3: a detected 12.1 with LOQ 3.7 keeps LOQ as the LOQ and NO limit  — {"id":"residual_solvents-a8","lod":null,"loq":"3.7","name":"Solvent 008","page":1,"unit":"ppm","limit":null,"method":"GC-MS","origin":"extracted","result":"12.1","sample":null,"source":"Solvent 008 | 3.7 | 12.1","numeric":12.1,"qualifier":null,"reportedStatus":null}
+PASS  [INTEGRITY] I3: '<LOQ' is kept as printed (never a number, never zero)  — {"id":"residual_solvents-a7","lod":null,"loq":"3.7","name":"Solvent 007","page":1,"unit":"ppm","limit":null,"method":"GC-MS","origin":"extracted","result":"<LOQ","sample":null,"source":"Solvent 007 | 3.7 | <LOQ","numeric":null,"qualifier":null,"reportedStatus":null}
+PASS  [INTEGRITY] I3: the panel is not marked passed from NDs alone (no printed status)  — requires_review
+PASS  [INTEGRITY] I5: the unknown finding 'Zeta Potential' is visible (finding or unrecognised for review), not dropped  — [{"name":"Zeta Potential","page":1,"result":"-32 mV","source":"Zeta Potential | DLS | -32 mV"}]
+PASS  [INTEGRITY] I5: …and never given an invented status
+PASS  [INTEGRITY] I2: saving the record's own findings back through the editor succeeds  — {"record":{"id":"2c7adf3f-6548-4da1-b1fb-f0846b3b39f5","lotNumber":"IN-45C8B0-LOT","productSlug":"kpv","compoundName":"KPV","sizeLabel":"10mg","strengthId":"c8b1c150-15b5-4e9f-a0c7-ef6017c4b86b","sku"
+PASS  [INTEGRITY] I2: after the save all 125 analytes remain (old save: cut to 80 silently)  — 125
+PASS  [INTEGRITY] I2: after re-extraction: one residual-solvents finding with 125 analytes  — 125
+PASS  [INTEGRITY] I4: marking reviewed sets VeriCert's review status  — 200 reviewed
+PASS  [INTEGRITY] I4: …and changes no laboratory status, printed status or result
+PASS  [INTEGRITY] I6: preview available (private)  — 200
+PASS  [INTEGRITY] I6: the preview carries the panel's ND results as 'ND' (never 0)  — {"purity":{"result":"99.71%","percent":99.71,"acceptance":"passed","measurements":[{"component":null,"sample":null,"result":"99.71%","method":"HPLC-UV/VIS"}],"combinedBlend":false,"detail":"\"99.71%\"
+PASS  [INTEGRITY] I6: the preview never presents the LOQ as a limit
+PASS  [INTEGRITY] PRIVACY: nothing was published
+
+[INTEGRITY] 19 passed, 0 failed (19 checks)

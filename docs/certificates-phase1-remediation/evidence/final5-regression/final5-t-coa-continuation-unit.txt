@@ -1,0 +1,14 @@
+PASS  [CONT-UNIT] repeated header: one residual-solvents finding with all 10 analytes in order  — Solvent 001,Solvent 002,Solvent 003,Solvent 004,Solvent 005,Solvent 006,Solvent 007,Solvent 008,Solvent 009,Solvent 010
+PASS  [CONT-UNIT] repeated header: page-2 analytes keep page 2 and their values
+PASS  [CONT-UNIT] repeated header: the page header lines are not analytes
+PASS  [CONT-UNIT] 125 analytes over three pages: all kept  — 125
+PASS  [CONT-UNIT] headerless continuation: the first page's 5 analytes stay on the finding
+PASS  [CONT-UNIT] headerless continuation: the 5 later rows are listed as unrecognised (visible), with their page  — Solvent 006,Solvent 007,Solvent 008,Solvent 009,Solvent 010
+PASS  [CONT-UNIT] headerless continuation: page header lines are not listed
+PASS  [CONT-UNIT] new table on page 2: the panel isn't continued into it  — 5
+PASS  [CONT-UNIT] new table on page 2: the later analyte rows are visible (under the finding above them, or unrecognised) — never lost  — residual_solvents:Solvent 001,residual_solvents:Solvent 002,residual_solvents:Solvent 003,residual_solvents:Solvent 004,residual_solvents:Solvent 005,endotoxins:Solvent 006,endotoxins:Solvent 007
+PASS  [CONT-UNIT] new table on page 2: each later row appears exactly once
+PASS  [CONT-UNIT] unknown test: its 5 analyte rows are listed as unrecognised  — Solvent 001,Solvent 002,Solvent 003,Solvent 004,Solvent 005
+PASS  [CONT-UNIT] unknown test: no finding invented for it
+
+[CONT-UNIT] 12 passed, 0 failed (12 checks)

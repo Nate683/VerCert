@@ -1,0 +1,68 @@
+PASS  [R1-APP] public list: works signed out (200), shared-cacheable  — 200
+PASS  [R1-APP] public list: count is dynamic = compounds on sale in the database, BAC Water excluded (30)  — 30
+PASS  [R1-APP] public list: the count is computed live (hiding KPV → one fewer; restored after)  — 29
+PASS  [R1-APP] BAC Water: not in the public list or its count
+PASS  [R1-APP] public list: one entry per compound (strengths counted once)
+PASS  [R1-APP] public list: alphabetical
+PASS  [R1-APP] public list: every compound's strengths and prices are exactly the storefront's (product_strengths.price_usd, active + priced only)
+PASS  [R1-APP] public list: effective price = regular price (no public promotion exists; none calculated)
+PASS  [R1-APP] public list: no hidden product (13 hidden, e.g. tb-500, cjc-1295-no-dac, semax-selank-blend)
+PASS  [R1-APP] public list: no deactivated strength (BPC-157 20mg included)  — bpc-157 20mg
+PASS  [R1-APP] public list: only name / alternate names / CAS / photo / strengths+prices — no stock, SKU, purity, cost, lot or link data
+PASS  [R1-APP] public prices agree with the signed-in catalog's (same source)
+PASS  [R1-APP] signed-in catalog (/api/catalog) still refuses signed-out visitors (401)
+PASS  [R1-APP] BAC Water: still in the signed-in catalog search, with its price, and its product page loads for a customer  — {"active":true,"price":15,"strength_active":true}
+PASS  [R1-APP] /shop gate unchanged: signed-out visitor still sent to /register  — 307 /register?next=%2Fshop
+PASS  [R1-APP] product pages unchanged gate: signed-out /shop/glow-blend goes to /register
+PASS  [R1-APP] blends API: all 3 endpoints refuse signed-out visitors and customers (401)  — 3/3
+PASS  [R1-APP] blends API: /office has the same access as /command (200)
+PASS  [R1-APP] blends list: GLOW = GHK-Cu 50, BPC-157 10, TB-4 (Full Length) 10 (70 mg)  — GHK-Cu 50, BPC-157 10, TB-4 (Full Length) 10
+PASS  [R1-APP] blends list: KLOW = GHK-Cu 50, BPC-157 10, TB-4 (Full Length) 10, KPV 10 (80 mg)
+PASS  [R1-APP] blends list: CJC/Ipamorelin = the hidden CJC-1295 No DAC product 5 + Ipamorelin 5 (10 mg), hidden component marked
+PASS  [R1-APP] blends list: GLOW/KLOW reference tb-4 by permanent id, not tb-500
+PASS  [R1-APP] blends list: WOLVERINE = BPC-157 10, TB-4 (Full Length) 10 (20 mg), by permanent ids bpc-157 / tb-4  — BPC-157 10, TB-4 (Full Length) 10
+PASS  [R1-APP] blends list: only the hidden Semax/Selank is flagged
+PASS  [R1-APP] blends list: the earlier free-text entry is shown for reference only (GLOW's lists TB-500)
+PASS  [R1-APP] ingredient choices: catalog compounds by permanent id, TB-4 and TB-500 separate entries, hidden ones marked, no blends
+PASS  [R1-APP] edit: reorder KLOW (KPV first) saves, order kept, version +1  — ""
+PASS  [R1-APP] edit: recorded in the activity log with the administrator and the ingredients  — klow-blend (1f93d691-e678-423a-b5d2-8511e26e9960): kpv 10mg, ghk-cu 50mg, bpc-157 10mg, tb-4 10mg = 80mg
+PASS  [R1-APP] validation: ingredients that don't add up → 400 with a clear message, nothing saved  — The ingredients add up to 60mg, but the declared total is 80mg. They must match.
+PASS  [R1-APP] validation: a duplicate compound → 400 with a clear message, nothing saved  — Ingredient 2: KPV is already in this blend — each compound can appear once.
+PASS  [R1-APP] validation: a zero amount → 400 with a clear message, nothing saved  — Ingredient 1: the amount must be more than 0 mg.
+PASS  [R1-APP] validation: a negative amount → 400 with a clear message, nothing saved  — Ingredient 1: the amount must be more than 0 mg.
+PASS  [R1-APP] validation: an unknown product → 400 with a clear message, nothing saved  — Ingredient 1: "not-a-product" isn't a product in the catalog.
+PASS  [R1-APP] validation: the blend itself → 400 with a clear message, nothing saved  — Ingredient 1: a blend can't list itself as an ingredient.
+PASS  [R1-APP] validation: no ingredients → 400 with a clear message, nothing saved  — Add at least one ingredient.
+PASS  [R1-APP] validation: no declared total → 400 with a clear message, nothing saved  — Enter the blend's declared total in mg (more than 0).
+PASS  [R1-APP] validation: more than 3 decimals → 400 with a clear message, nothing saved  — The declared total can have at most 3 decimal places.
+PASS  [R1-APP] validation: a non-number total is refused by the request schema (400)
+PASS  [R1-APP] validation: unknown strength → 404
+PASS  [R1-APP] after the refusals KLOW is exactly as last saved
+PASS  [R1-APP] edit: KLOW restored to the owner's order
+PASS  [R1-APP] edit: decimals allowed (WOLVERINE temporarily 1.25 + 1.25 = 2.5 mg)
+PASS  [R1-APP] remove: WOLVERINE's composition removed → flagged
+PASS  [R1-APP] a blend with NO composition renders nothing: no section, no empty heading (WOLVERINE while cleared)
+PASS  [R1-APP] create: WOLVERINE's owner composition saved again (BPC-157 10, TB-4 10 = 20 mg)
+PASS  [R1-APP] no composition save, edit or removal moved any stock (stock, lots, movements, strengths unchanged)
+PASS  [R1-APP] GLOW page: a Blend Composition section
+PASS  [R1-APP] GLOW page: GHK-Cu 50mg, BPC-157 10mg, TB-4 (Full Length) 10mg, total 70mg, in that order  — GHK-Cu=50mg | BPC-157=10mg | TB-4 (Full Length)=10mg | Total per vial=70mg
+PASS  [R1-APP] GLOW page: no miniature ingredient vial cards (old 'In each … vial' grid)
+PASS  [R1-APP] GLOW page: the section is text-only (no image inside it)
+PASS  [R1-APP] KLOW page: GHK-Cu 50mg, BPC-157 10mg, TB-4 (Full Length) 10mg, KPV 10mg, total 80mg  — GHK-Cu=50mg | BPC-157=10mg | TB-4 (Full Length)=10mg | KPV=10mg | Total per vial=80mg
+PASS  [R1-APP] CJC page: "CJC-1295 (No DAC)" 5mg, Ipamorelin 5mg, total 10mg — the renamed hidden compound as text, never linked  — CJC-1295 (No DAC)=5mg | Ipamorelin=5mg | Total per vial=10mg
+PASS  [R1-APP] WOLVERINE page: BPC-157 10mg, TB-4 (Full Length) 10mg, total 20mg (text only)  — BPC-157=10mg | TB-4 (Full Length)=10mg | Total per vial=20mg
+PASS  [R1-APP] WOLVERINE: strength label, SKU and price unchanged
+PASS  [R1-APP] non-blend page (KPV): no composition section
+PASS  [R1-APP] rename TB-4 → 'TB-4 (Rename Test)': slug stays tb-4, alternate name kept  — 200 {"slug":"tb-4","name":"TB-4 (Rename Test)","alternate_names":"[\"TB-4\"]"}
+PASS  [R1-APP] after the rename the GLOW page shows 'TB-4 (Rename Test)' from the same permanent reference  — GHK-Cu=50mg | BPC-157=10mg | TB-4 (Rename Test)=10mg | Total per vial=70mg
+PASS  [R1-APP] after the rename /shop/tb-4 still loads and the public list finds it by its alternate name's slug
+PASS  [R1-APP] TB-4's name restored to 'TB-4 (Full Length)'
+PASS  [R1-APP] footer: 'by qualified researchers and professional entities.'
+PASS  [R1-APP] register: the new sentence
+PASS  [R1-APP] privacy: the new passage, the old one gone
+PASS  [R1-APP] privacy: the corrected closing sentence, the contradictory one gone
+PASS  [R1-APP] About: the corrected sentence, the contradictory one gone, the rest of the paragraph kept
+PASS  [R1-APP] terms §11 (Pricing and availability): the new sentence follows the heading, the old one gone
+PASS  [R1-APP] stock, lots, movements and strengths unchanged by the whole suite
+
+[R1-APP] 66 passed, 0 failed (66 checks)

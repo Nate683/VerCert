@@ -18,19 +18,37 @@ import { Swatch } from "./CertificateLotDetails";
 
 const LABEL = "text-[10px] uppercase tracking-[0.12em] text-muted";
 
+// Remediation: every purity / quantity measurement with its component and sample, blend components with their labeled
+// quantities, calculated per-sample totals (always labelled calculated), the shared assessment wording, and each
+// finding's analytes and footnote. "Not reported" is only shown when nothing is recorded — never "not performed".
+const measureLine = (m: { component: string | null; sample: string | null; result: string }) => [m.component, m.sample].filter(Boolean).join(", ") + ([m.component, m.sample].some(Boolean) ? ": " : "") + m.result;
 function Findings({ f }: { f: ReportFindings }) {
   const acc = (s: string | null) => (s ? `VeriCert criteria: ${TEST_STATUS_LABELS[s as keyof typeof TEST_STATUS_LABELS] ?? s}` : null);
-  const rows: { name: string; result: string | null; detail: string[] }[] = [
-    { name: "Purity", result: f.purity.result, detail: [acc(f.purity.acceptance)].filter(Boolean) as string[] },
-    { name: "Measured quantity", result: f.quantity.result, detail: [acc(f.quantity.acceptance)].filter(Boolean) as string[] },
-    ...(f.appearance ? [{ name: "Appearance", result: f.appearance, detail: [] }] : []),
-    ...f.tests.map((t) => ({
+  const purity = f.purity.measurements?.length ? f.purity.measurements : null;
+  const quantity = f.quantity.measurements?.length ? f.quantity.measurements : null;
+  const rows: { name: string; result: string | null; lines?: string[]; detail: string[]; key: string }[] = [
+    { key: "purity", name: f.purity.combinedBlend ? "Purity (combined, blend)" : "Purity", result: purity ? null : f.purity.result, lines: purity?.map(measureLine), detail: [acc(f.purity.acceptance), f.purity.detail].filter(Boolean) as string[] },
+    {
+      key: "quantity", name: "Measured quantity", result: quantity ? null : f.quantity.result, lines: quantity?.map(measureLine),
+      detail: [
+        ...(f.quantity.components ?? []).map((c) => `${c.name}: labeled ${c.labeledMg !== null ? `${c.labeledMg} mg` : "not established"}`),
+        ...(f.quantity.totals ?? []).map((t) => `Combined${t.sample ? ` (${t.sample})` : ""}: ${t.mg.toFixed(2)} mg — calculated, not printed by the laboratory`),
+        f.quantity.reportedTotal ? `Laboratory-reported total: ${f.quantity.reportedTotal}` : null,
+        acc(f.quantity.acceptance), f.quantity.detail,
+      ].filter(Boolean) as string[],
+    },
+    ...(f.appearance ? [{ key: "appearance", name: "Appearance", result: f.appearance, detail: [] }] : []),
+    ...f.tests.map((t, n) => ({
+      key: `${t.key}-${n}`,
       name: t.name,
       result: t.result,
+      lines: t.analytes?.length ? t.analytes.map((a) => `${a.name}: ${a.result ?? "—"}${a.unit && /\d/.test(a.result ?? "") ? ` ${a.unit}` : ""}${a.loq ? ` (LOQ ${a.loq}${a.unit ? ` ${a.unit}` : ""})` : ""}`) : undefined,
       detail: [
         t.method ? `Method: ${t.method}` : null,
         t.limit ? `Limit: ${t.limit}` : null,
+        t.sample ? `Sample: ${t.sample}` : null,
         `Laboratory status: ${TEST_STATUS_LABELS[t.laboratoryStatus]}${t.reportedStatus ? ` (“${t.reportedStatus}”)` : ""}`,
+        t.footnote ? `Footnote: ${t.footnote}` : null,
         acc(t.acceptance),
       ].filter(Boolean) as string[],
     })),
@@ -38,9 +56,9 @@ function Findings({ f }: { f: ReportFindings }) {
   return (
     <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2" data-preview-findings>
       {rows.map((r) => (
-        <div key={r.name} className="border-t border-hairline pt-2">
+        <div key={r.key} className="border-t border-hairline pt-2" data-preview-finding={r.key}>
           <dt className={LABEL}>{r.name}</dt>
-          <dd className="text-sm text-navy">{r.result ?? <span className="text-muted">Not reported</span>}</dd>
+          {r.lines?.length ? r.lines.map((l) => <dd key={l} className="text-sm text-navy">{l}</dd>) : <dd className="text-sm text-navy">{r.result ?? <span className="text-muted">Not reported</span>}</dd>}
           {r.detail.map((d) => <dd key={d} className="text-[11px] text-muted">{d}</dd>)}
         </div>
       ))}

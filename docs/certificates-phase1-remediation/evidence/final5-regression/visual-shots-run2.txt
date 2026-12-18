@@ -1,0 +1,68 @@
+PASS  [VIS] SETUP: both fixtures upload as synthetic test records (201)  — 201 201
+PASS  [VIS] SETUP: L's five long analyte names are extracted in full with LOQ and LOD  — [["1,1,2-Trichloro-1,2,2-trifluoroethane (CFC-113)","1.5","0.5","ND"],["1,2-Dimethoxyethane (ethylene glycol dimethyl ether)","2.0","0.6","ND"],["N,N-Dimethylacetamide","3.7","1.1","ND"],["2-Methyltetrahydrofuran","3.7","1.2","6.1"],["Tetrahydrofuran","2.2","0.7","ND"]]
+PASS  [VIS] SETUP: B shows the genuine strength conflict (printed 20 mg vs catalog 5mg / 5mg)  — missing_laboratoryId,missing_verificationUrl,missing_testedOn,test_record,identity_strength,test_open_heavy_metals,test_open_endotoxins,test_open_sterility,test_open_residual_solvents,test_open_tfa,extraction_missing,not_reviewed
+PASS  [VIS] STRENGTH DESKTOP: the complete rule sentence is shown  — F
+WHICH LINE THE EXTRACTION TOOK INSTEAD (REQUIRED)
+CORRECT THE EXTRACTED STRENGTH
+
+The server accepts the correction only if that strength is printed in the PDF and matches the strength chosen above.
+PASS  [VIS] STRENGTH DESKTOP: both inputs carry their visible labels
+PASS  [VIS] STRENGTH DESKTOP: no clipped text inside the instructions
+PASS  [VIS] STRENGTH DESKTOP: the inputs are wide enough for their example text  — [{"ph":"e.g. 5mg / 5mg","fits":true,"w":190},{"ph":"e.g. the Amount line on page 1","fits":true,"w":754}]
+PASS  [VIS] STRENGTH DESKTOP: approval stays blocked — Approve is disabled, the conflict is an error, no bypass  — [true]
+SHOT v01-strength-correction-desktop.png  1292×174 css px
+PASS  [VIS] STRENGTH DESKTOP: no horizontal page overflow  — {"doc":1440,"vw":1440}
+PASS  [VIS] STRENGTH DESKTOP: no editor element runs past the right edge
+PASS  [VIS] STRENGTH PHONE 390 (emulation): the complete rule sentence is shown  — F
+WHICH LINE THE EXTRACTION TOOK INSTEAD (REQUIRED)
+CORRECT THE EXTRACTED STRENGTH
+
+The server accepts the correction only if that strength is printed in the PDF and matches the strength chosen above.
+PASS  [VIS] STRENGTH PHONE 390 (emulation): both inputs carry their visible labels
+PASS  [VIS] STRENGTH PHONE 390 (emulation): no clipped text inside the instructions
+PASS  [VIS] STRENGTH PHONE 390 (emulation): the inputs are wide enough for their example text  — [{"ph":"e.g. 5mg / 5mg","fits":true,"w":240},{"ph":"e.g. the Amount line on page 1","fits":true,"w":240}]
+PASS  [VIS] STRENGTH PHONE 390 (emulation): approval stays blocked — Approve is disabled, the conflict is an error, no bypass  — [true]
+SHOT v02-strength-correction-phone.png  274×452 css px
+PASS  [VIS] STRENGTH PHONE 390 (emulation): no horizontal page overflow  — {"doc":390,"vw":390}
+PASS  [VIS] STRENGTH PHONE 390 (emulation): no editor element runs past the right edge
+PASS  [VIS] LONG NAMES DESKTOP: every analyte/test name is shown whole (6 fields; no hidden overflow)  — []
+PASS  [VIS] LOQ/LOD DESKTOP: 30 field labels carried by the column headings (visually hidden, still read by screen readers)  — 30/30
+PASS  [VIS] LOQ/LOD DESKTOP: column headings name LOQ and LOD in full and keep the acceptance limit separate  — ANALYTE NAME REPORTED RESULT UNIT LOQ — LIMIT OF QUANTIFICATION LOD — LIMIT OF DETECTION LABORATORY ACCEPTANCE LIMIT
+PASS  [VIS] LOQ/LOD DESKTOP: each row shows name / result / unit / LOQ / LOD with LOQ ≠ LOD, ND kept as ND (never 0)  — [["1,1,2-Trichloro-1,2,2-trifluoroethane (CFC-113)","ND","ppm","1.5","0.5",""],["1,2-Dimethoxyethane (ethylene glycol dimethyl ether)","ND","ppm","2.0","0.6",""]]
+PASS  [VIS] LOQ/LOD DESKTOP: the help text says LOQ/LOD are detection limits, not acceptance limits, and ND stays ND
+SHOT v03-long-analyte-names-loq-lod-desktop.png  1326×468 css px
+PASS  [VIS] LONG NAMES DESKTOP: no horizontal page overflow  — {"doc":1440,"vw":1440}
+PASS  [VIS] LONG NAMES DESKTOP: no editor element runs past the right edge
+PASS  [VIS] LONG NAMES PHONE: every analyte/test name is shown whole (6 fields; no hidden overflow)  — []
+PASS  [VIS] LABELS PHONE (analytes): 30 field labels VISIBLE beside each value  — 30/30
+PASS  [VIS] LABELS PHONE: analyte name, reported result, unit, LOQ, LOD and laboratory acceptance limit are labelled  — Analyte name | Reported result | Unit | LOQ — limit of quantification | LOD — limit of detection | Laboratory acceptance limit
+SHOT v04-long-analyte-names-phone.png  308×2200 css px
+PASS  [VIS] LONG NAMES PHONE: no horizontal page overflow  — {"doc":390,"vw":390}
+PASS  [VIS] LONG NAMES PHONE: no editor element runs past the right edge
+PASS  [VIS] LABELS PHONE (measurements): 8 field labels VISIBLE beside each value  — 8/8
+PASS  [VIS] LABELS PHONE (findings): 150 field labels VISIBLE beside each value  — 150/150
+PASS  [VIS] LABELS PHONE: sample identification, reported result, analytical method, test, laboratory status are labelled  — Component | Sample identification | Reported result (as printed) | Analytical method | Test (as printed) | Laboratory acceptance limit | Laboratory-reported status | Analyte name | Reported result | Unit | LOQ — limit of quantification | LOD — limit of detection
+SHOT v05-labels-populated-phone.png  308×1092 css px
+SHOT v06-findings-labels-nd-phone.png  308×1839 css px
+PASS  [VIS] FULL PHONE: no horizontal page overflow  — {"doc":390,"vw":390}
+PASS  [VIS] FULL PHONE: no editor element runs past the right edge
+PASS  [VIS] FULL PHONE: every analyte/test name is shown whole (26 fields; no hidden overflow)  — []
+SHOT v10-editor-full-phone.png  358×15352 css px
+PASS  [VIS] BLEND DESKTOP: one measurement per component (11.98 mg, 18.79 mg) — not merged, not averaged  — [" 11.98 mg HPLC-UV/VIS"," 18.79 mg HPLC-UV/VIS"]
+PASS  [VIS] BLEND DESKTOP: combined 30.77 mg labelled calculated — not printed; no ratio  — Combined measured quantity: 11.98 + 18.79 = 30.77 mg CALCULATED — NOT PRINTED BY THE LABORATORY
+SHOT v07-blend-measurements-desktop.png  1326×361 css px
+PASS  [VIS] ND DESKTOP: As, Cd, Pb, Hg all ND with LOQ 0.01 / 0.01 / 0.01 / 0.005  — [["Arsenic","ND","ppm","0.01","",""],["Cadmium","ND","ppm","0.01","",""],["Lead","ND","ppm","0.01","",""],["Mercury","ND","ppm","0.005","",""]]
+SHOT v08-nd-heavy-metals-desktop.png  1326×399 css px
+PASS  [VIS] FULL DESKTOP: no horizontal page overflow  — {"doc":1440,"vw":1440}
+PASS  [VIS] FULL DESKTOP: no editor element runs past the right edge
+SHOT v09-editor-full-desktop.png  1376×4543 css px
+PASS  [VIS] PREVIEW: opens and is marked private — not public  — PRIVATE PREVIEW — NOT PUBLIC · SYNTHETIC TEST RECORD
+
+Placement: CURRENT certificate
+
+Ordered as of 12/18/2026, 4:20:29 
+SHOT v11-private-preview.png  896×547 css px
+PASS  [VIS] no page errors
+PASS  [VIS] PRIVACY: both test records hidden, unapproved, unpublished; nothing published anywhere
+
+[VIS] 43 passed, 0 failed (43 checks)

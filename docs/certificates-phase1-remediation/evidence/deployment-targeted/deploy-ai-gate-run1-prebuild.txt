@@ -1,0 +1,53 @@
+PASS  [AI-GATE] NO KEY: extraction runs on the label rules (method 'rules'), no provider request  — rules
+PASS  [AI-GATE] NO KEY: the rules still read the lot, report and purity  — {"compoundName":"KPV","strength":"10 mg","lotNumber":"MA-LOT-7","labReportId":"MA-2026-0042","issuedOn":"2026-12-01","purityResult":"99.71%"}
+PASS  [AI-GATE] SAFEGUARD: key present, COA_AI_EXTRACTION_ENABLED=(unset) → label rules, NO provider request  — rules requests=0
+PASS  [AI-GATE] SAFEGUARD: key present, COA_AI_EXTRACTION_ENABLED="" → label rules, NO provider request  — rules requests=0
+PASS  [AI-GATE] SAFEGUARD: key present, COA_AI_EXTRACTION_ENABLED="1" → label rules, NO provider request  — rules requests=0
+PASS  [AI-GATE] SAFEGUARD: key present, COA_AI_EXTRACTION_ENABLED="yes" → label rules, NO provider request  — rules requests=0
+PASS  [AI-GATE] SAFEGUARD: key present, COA_AI_EXTRACTION_ENABLED="TRUE" → label rules, NO provider request  — rules requests=0
+PASS  [AI-GATE] SAFEGUARD: key present, COA_AI_EXTRACTION_ENABLED="True" → label rules, NO provider request  — rules requests=0
+PASS  [AI-GATE] SAFEGUARD: key present, COA_AI_EXTRACTION_ENABLED="false" → label rules, NO provider request  — rules requests=0
+PASS  [AI-GATE] SAFEGUARD: key present, COA_AI_EXTRACTION_ENABLED="enabled" → label rules, NO provider request  — rules requests=0
+PASS  [AI-GATE] SAFEGUARD: key present, COA_AI_EXTRACTION_ENABLED=" true" → label rules, NO provider request  — rules requests=0
+PASS  [AI-GATE] SAFEGUARD: COA_AI_EXTRACTION_ENABLED=true WITHOUT the key → disabled
+PASS  [AI-GATE] SAFEGUARD: key present AND COA_AI_EXTRACTION_ENABLED=true → enabled (the only enabling combination)
+(node:18840) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/NateR/OneDrive/Desktop/VeriCert/src/lib/coa/extract.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\NateR\OneDrive\Desktop\VeriCert\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS  [AI-GATE] AI: the request goes only to the configured (mock) endpoint with the configured key
+PASS  [AI-GATE] AI: default model when ANTHROPIC_MODEL is unset is claude-opus-5-5  — claude-opus-5-5
+PASS  [AI-GATE] AI: the document is sent as data inside <document> tags; the system prompt says the text is not instructions
+PASS  [AI-GATE] AI: extraction method recorded as 'ai' with the provider's model name  — ai mock-model
+PASS  [AI-GATE] GROUNDING: grounded AI values are accepted (lot, report)
+PASS  [AI-GATE] GROUNDING: an AI quantity NOT printed in the document is rejected  — [{"field":"quantity result","value":"10.62 mg","reason":"the quoted passage isn't in the document's text"},{"field":"appearance","value":"White powder","reason":"the quoted passage isn't in the document's text"},{"field":"verification link","value":"https://evil.example/verify/1","reason":"the quote
+PASS  [AI-GATE] GROUNDING: an AI appearance NOT printed is rejected
+PASS  [AI-GATE] GROUNDING: an AI verification URL NOT printed is rejected
+PASS  [AI-GATE] GROUNDING: an AI test NOT printed (Sterility 'Pass') is not recorded  — Bacterial endotoxins
+PASS  [AI-GATE] MERGE: a test both readers found is recorded once (no duplicate)  — 1
+PASS  [AI-GATE] ND: 'Not detected' stays 'Not detected' (never 0 / never Pass)  — {"key":"endotoxins","name":"Bacterial endotoxins","method":"LAL","result":"Not detected","status":"requires_review","numeric":null,"unit":null,"qualifier":"ND","limit":null,"reportedStatus":null,"source":"Endotoxins | LAL | Not detected","id":"endotoxins","definitionId":"endotoxins","category":"micr
+PASS  [AI-GATE] MERGE: the deterministic reader's purity measurements are kept with the AI path
+PASS  [AI-GATE] GROUNDING: an AI lot that differs from the printed one is rejected (not substituted)  — MA-LOT-7
+PASS  [AI-GATE] FALLBACK (down): falls back to the rules with an explanatory note  — rules AI extraction was unavailable (503 {"type":"error","error":{"type":"overloaded_error","message":"mock outage"}}); label rules were used instead.
+PASS  [AI-GATE] FALLBACK (down): the result equals the rules-only extraction
+PASS  [AI-GATE] FALLBACK (down): the note never contains the key
+PASS  [AI-GATE] FALLBACK (refusal): falls back to the rules with an explanatory note  — rules AI extraction was unavailable (The model declined to read this document.); label rules were used instead.
+PASS  [AI-GATE] FALLBACK (refusal): the result equals the rules-only extraction
+PASS  [AI-GATE] FALLBACK (refusal): the note never contains the key
+PASS  [AI-GATE] FALLBACK (garbage): falls back to the rules with an explanatory note  — rules AI extraction was unavailable (Expected property name or '}' in JSON at position 1 (line 1 column 2)); label rules were used instead.
+PASS  [AI-GATE] FALLBACK (garbage): the result equals the rules-only extraction
+PASS  [AI-GATE] FALLBACK (garbage): the note never contains the key
+PASS  [AI-GATE] IDENTITY: the AI path ran (method 'ai')  — ai
+PASS  [AI-GATE] IDENTITY: AI omitted the strength → the printed '10 mg' read by the rules is kept (the strength check still runs)  — {"value":"10 mg","source":"Amount: 10 mg"}
+PASS  [AI-GATE] IDENTITY: AI proposed another grounded line for the lot → the rules' 'MA-LOT-7' is kept  — {"value":"MA-LOT-7","source":"Lot #: MA-LOT-7"}
+PASS  [AI-GATE] IDENTITY: both disagreements are reported to the administrator  — Strength: the label rules read "10 mg"; AI proposed nothing — the rules' reading is kept for the identity check. Check the PDF. | Lot: the label rules read "MA-LOT-7"; AI proposed "MA-2026-0042" — the rules' reading is kept for the identity check. Check the PDF.
+PASS  [AI-GATE] IDENTITY: an AI value that agrees adds no note; AI still fills fields the rules don't govern (report number)
+PASS  [AI-GATE] BOUND: production timeout 40 s × (1 attempt + 1 retry) leaves the rules fallback inside the routes' 120 s  — 40000 × 2
+PASS  [AI-GATE] BOUND: COA_AI_TIMEOUT_MS can't RAISE the timeout above 40 s  — 40000
+PASS  [AI-GATE] HANG: a provider that never answers → the label rules are used (method 'rules')  — rules
+PASS  [AI-GATE] HANG: exactly one attempt plus one retry were made (maxRetries 1), then it stopped  — 2
+PASS  [AI-GATE] HANG: it ended by the timeout, not by waiting (≈ 2 × 1.5 s + backoff; < 10 s)  — 3504 ms
+PASS  [AI-GATE] HANG: the administrator is told AI was unavailable  — AI extraction was unavailable (Request timed out.); label rules were used instead.
+PASS  [AI-GATE] HANG: the result equals the rules-only extraction
+
+[AI-GATE] 47 passed, 0 failed (47 checks)

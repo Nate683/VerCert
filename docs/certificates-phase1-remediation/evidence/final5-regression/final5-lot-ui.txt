@@ -1,0 +1,38 @@
+PASS  [LOT-REL] auth: GET /api/executive/lot-certificate-alerts refuses signed out and customers (401)  — 401/401
+PASS  [LOT-REL] auth: POST /api/executive/lot-certificate-alerts/x refuses signed out and customers (401)  — 401/401
+PASS  [LOT-REL] auth: /office staff see the alerts as /command does
+PASS  [LOT-REL] lot list: a received lot with no published certificate says why it can't be released (lot number + SKU)  — Can't be released: there is no published certificate for VeriCert lot VC-P5-95E699 (KPV-10MG). Publish the certificate for this lot and strength in Certificates first.
+PASS  [LOT-REL] release refused (400) with the message naming the missing certificate  — Lot LOT-00001 can't be released: there is no published certificate for VeriCert lot VC-P5-95E699 (KPV-10MG). Publish the certificate for this lot and strength in Certificates first.
+PASS  [LOT-REL] refused: the lot is not released and sellable stock is unchanged
+PASS  [LOT-REL] lot list: the reconciliation lot says it can never be released  — Can't be released: this is a reconciliation lot (recorded quantities never received as a real lot). Receive the stock into a lot with its VeriCert lot number.
+PASS  [LOT-REL] reconciliation lot: refused even with a VeriCert number and a justification  — Lot RECON-KPV-10MG can't be released: it is a reconciliation lot (recorded quantities never received as a real lot). Receive the stock into a lot with its VeriCert lot number.
+PASS  [LOT-REL] lot list: a lot without a VeriCert number says it needs one, then a published certificate
+PASS  [LOT-REL] a published certificate for the same lot number but another strength: still blocked
+PASS  [LOT-REL] with its certificate published: no block; the lot list shows it as published for this strength  — [{"id":"9f540375-5966-4aed-99fa-e4cbd1d696ab","labReportId":"R-9f540375","approvalStatus":"approved","publicVisibility":"public","isTest":false,"published":true,"sameStrength":false},{"id":"39dd29ab-1f97-4595-8de1-87357f8a7d5f","labReportId":"R-39dd29ab","approvalStatus":"approved","publicVisibility":"public","isTest":false,"published":true,"sameStrength":true}]
+PASS  [LOT-REL] released; sellable stock rises by the lot's units  — 200 
+PASS  [LOT-REL] no alert for a released lot that has its certificate
+PASS  [LOT-REL] certificate unpublished after release: an open alert is raised for the lot  — {"id":"19d809ae-44f2-4868-8a9e-16ffd2b67374","lotId":"03168cba-592e-4057-88b9-36ec985c56bb","lotCode":"LOT-00001","strengthId":"c8b1c150-15b5-4e9f-a0c7-ef6017c4b86b","sku":"KPV-10MG","productName":"KPV","strengthLabel":"10mg","vericertLotNumber":"VC-P5-95E699","physical":4,"reason":"RELEASED LOT WITHOUT A PUBLISHED CERTIFICATE — REVIEW INVENTORY","createdAt":"2026-12-18T21:12:28.935Z","createdBy":"system","acknowledgedAt":null,"acknowledgedBy":null,"acknowledgmentNote":null}
+PASS  [LOT-REL] …the lot stays released and its stock sellable (nothing changed automatically)
+PASS  [LOT-REL] …raising is recorded in the lot's inventory history
+PASS  [LOT-REL] …and in the activity log
+PASS  [LOT-REL] loading again doesn't raise a duplicate
+PASS  [LOT-REL] Executive Office: the alert banner names the lot, VeriCert lot and that it stays released  — RELEASED LOT WITHOUT A PUBLISHED CERTIFICATE — REVIEW INVENTORY
+
+KPV 10mg · lot LOT-00001 · VeriCert lot VC-P5-95E699 · 4 units — released, but no certificate i
+PASS  [LOT-REL] Executive Office lots table: blocked lots say why (reconciliation; no published certificate; needs VeriCert number)  — [{"lot":"RECON-KPV-10MG","block":"Can't be released (reconciliation lot)"},{"lot":"LOT-00001","block":null},{"lot":"LOT-00002","block":"Needs VeriCert lot no. + published certificate"}]
+PASS  [LOT-REL] Executive Office: 'approved' isn't offered for the reconciliation lot (no interface route around it)
+PASS  [LOT-REL] Executive Office: approving a lot without a published certificate shows the reason and can't be saved  — {"msg":"Can't be released: there is no published certificate for VeriCert lot VC-P5B-95E699 (KPV-10MG). Publish the certificate for this lot and strength in Certificates first.","disabled":true}
+PASS  [LOT-REL] Executive Office: Acknowledge needs a note (disabled while empty)
+PASS  [LOT-REL] Executive Office: acknowledged — the alert leaves the banner, with a confirmation  — {"banner":false,"msg":"Acknowledged: lot LOT-00001. Recorded in the lot's history."}
+PASS  [LOT-REL] acknowledgment stored: who, when and the note  — {"acknowledged_at":"2026-12-18T21:12:39.237Z","acknowledged_by":"command@example.invalid","acknowledgment_note":"Quarantining pending republication of the certificate"}
+PASS  [LOT-REL] acknowledgment recorded in the lot's inventory history (with the note) and the activity log
+PASS  [LOT-REL] acknowledging changed nothing else: the lot is still released
+PASS  [LOT-REL] an acknowledged alert can't be acknowledged again (409)
+PASS  [LOT-REL] a note shorter than 3 characters is refused (400)
+PASS  [LOT-REL] after acknowledgment the same release isn't alerted again
+PASS  [LOT-REL] the daily cron raises it (no Executive Office visit needed) and reports the count  — {"released":0,"lotCertificateAlerts":1}
+PASS  [LOT-REL] a new release after acknowledgment gets a new open alert
+PASS  [LOT-REL] cron without its secret: refused (401), nothing raised
+PASS  [LOT-REL] cleanup: local test certificates removed
+
+[LOT-REL] 34 passed, 0 failed (34 checks)

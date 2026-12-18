@@ -1,0 +1,41 @@
+PASS  [LIMITS] FINDINGS: 999 (one below the limit 1000) saves in full  — 200 stored 999 {"record":{"id":"f5d5e995-f4ca-458c-b2c5-ce345d04cb97","lotNumber":"LIM-9E86EF","productSlug":"kpv","compoundName":"KPV","sizeLabel":"10mg","strengthId":"c8b1c1
+PASS  [LIMITS] FINDINGS: 1000 (at the limit 1000) saves in full  — 200 stored 1000 {"record":{"id":"f5d5e995-f4ca-458c-b2c5-ce345d04cb97","lotNumber":"LIM-9E86EF","productSlug":"kpv","compoundName":"KPV","sizeLabel":"10mg","strengthId":"c8b1c1
+PASS  [LIMITS] FINDINGS: 1001 (one above) is REFUSED  — 400
+PASS  [LIMITS] FINDINGS: the message names the limit and what was submitted  — Laboratory findings: 1,001 submitted; the limit is 1,000. Nothing was saved — no data was cut.
+PASS  [LIMITS] FINDINGS: the stored record is unchanged (nothing cut, nothing partially saved)  — beb0c3924d72660bd65a4b85cf4419ad → beb0c3924d72660bd65a4b85cf4419ad
+PASS  [LIMITS] ANALYTES PER FINDING: 999 (one below the limit 1000) saves in full  — 200 stored 999 {"record":{"id":"f5d5e995-f4ca-458c-b2c5-ce345d04cb97","lotNumber":"LIM-9E86EF","productSlug":"kpv","compoundName":"KPV","sizeLabel":"10mg","strengthId":"c8b1c1
+PASS  [LIMITS] ANALYTES PER FINDING: 1000 (at the limit 1000) saves in full  — 200 stored 1000 {"record":{"id":"f5d5e995-f4ca-458c-b2c5-ce345d04cb97","lotNumber":"LIM-9E86EF","productSlug":"kpv","compoundName":"KPV","sizeLabel":"10mg","strengthId":"c8b1c1
+PASS  [LIMITS] ANALYTES PER FINDING: 1001 (one above) is REFUSED  — 400
+PASS  [LIMITS] ANALYTES PER FINDING: the message names the limit and what was submitted  — Analytes under Laboratory finding 1 (Finding 1): 1,001 submitted; the limit is 1,000. Nothing was saved — no data was cut.
+PASS  [LIMITS] ANALYTES PER FINDING: the stored record is unchanged (nothing cut, nothing partially saved)  — ab93c81929a58be6b9e5ceb72d745207 → ab93c81929a58be6b9e5ceb72d745207
+PASS  [LIMITS] QUANTITY MEASUREMENTS: 999 (one below the limit 1000) saves in full  — 200 stored 999 {"record":{"id":"f5d5e995-f4ca-458c-b2c5-ce345d04cb97","lotNumber":"LIM-9E86EF","productSlug":"kpv","compoundName":"KPV","sizeLabel":"10mg","strengthId":"c8b1c1
+PASS  [LIMITS] QUANTITY MEASUREMENTS: 1000 (at the limit 1000) saves in full  — 200 stored 1000 {"record":{"id":"f5d5e995-f4ca-458c-b2c5-ce345d04cb97","lotNumber":"LIM-9E86EF","productSlug":"kpv","compoundName":"KPV","sizeLabel":"10mg","strengthId":"c8b1c1
+PASS  [LIMITS] QUANTITY MEASUREMENTS: 1001 (one above) is REFUSED  — 400
+PASS  [LIMITS] QUANTITY MEASUREMENTS: the message names the limit and what was submitted  — Measured quantity results: 1,001 submitted; the limit is 1,000. Nothing was saved — no data was cut.
+PASS  [LIMITS] QUANTITY MEASUREMENTS: the stored record is unchanged (nothing cut, nothing partially saved)  — bbaad95c04365a025557a65c85d6d106 → bbaad95c04365a025557a65c85d6d106
+PASS  [LIMITS] PURITY MEASUREMENTS: 999 (one below the limit 1000) saves in full  — 200 stored 999 {"record":{"id":"f5d5e995-f4ca-458c-b2c5-ce345d04cb97","lotNumber":"LIM-9E86EF","productSlug":"kpv","compoundName":"KPV","sizeLabel":"10mg","strengthId":"c8b1c1
+PASS  [LIMITS] PURITY MEASUREMENTS: 1000 (at the limit 1000) saves in full  — 200 stored 1000 {"record":{"id":"f5d5e995-f4ca-458c-b2c5-ce345d04cb97","lotNumber":"LIM-9E86EF","productSlug":"kpv","compoundName":"KPV","sizeLabel":"10mg","strengthId":"c8b1c1
+PASS  [LIMITS] PURITY MEASUREMENTS: 1001 (one above) is REFUSED  — 400
+PASS  [LIMITS] PURITY MEASUREMENTS: the message names the limit and what was submitted  — Purity results: 1,001 submitted; the limit is 1,000. Nothing was saved — no data was cut.
+PASS  [LIMITS] PURITY MEASUREMENTS: the stored record is unchanged (nothing cut, nothing partially saved)  — f01bb98de8e8f30d1f938465b6997d84 → f01bb98de8e8f30d1f938465b6997d84
+PASS  [LIMITS] BLEND COMPONENTS: 99 (one below the limit 100) saves in full  — 200 stored 99 {"record":{"id":"f5d5e995-f4ca-458c-b2c5-ce345d04cb97","lotNumber":"LIM-9E86EF","productSlug":"kpv","compoundName":"KPV","sizeLabel":"10mg","strengthId":"c8b1c1
+PASS  [LIMITS] BLEND COMPONENTS: 100 (at the limit 100) saves in full  — 200 stored 100 {"record":{"id":"f5d5e995-f4ca-458c-b2c5-ce345d04cb97","lotNumber":"LIM-9E86EF","productSlug":"kpv","compoundName":"KPV","sizeLabel":"10mg","strengthId":"c8b1c1
+PASS  [LIMITS] BLEND COMPONENTS: 101 (one above) is REFUSED  — 400
+PASS  [LIMITS] BLEND COMPONENTS: the message names the limit and what was submitted  — Blend components: 101 submitted; the limit is 100. Nothing was saved — no data was cut.
+PASS  [LIMITS] BLEND COMPONENTS: the stored record is unchanged (nothing cut, nothing partially saved)  — e75a418bb353490e389174cafbc642d5 → e75a418bb353490e389174cafbc642d5
+PASS  [LIMITS] TEXT: a 1,000-character appearance (at the limit) is stored whole
+PASS  [LIMITS] TEXT: 1,001 characters is refused with the field and both lengths named; record unchanged  — Appearance is 1,001 characters; the limit is 1,000. Nothing was saved — no data was cut.
+PASS  [LIMITS] TEXT: an over-long analyte result is refused naming the analyte and finding; record unchanged  — Analyte 1 under Laboratory finding 1 (Finding 1) result is 1,001 characters; the limit is 1,000. Nothing was saved — no data was cut.
+PASS  [LIMITS] SIZE: a save over 4 MiB is refused with the size and the limit named; record unchanged  — 400 {"error":"Size of this save (bytes): 4,399,793 submitted; the limit is 4,194,304. Nothing was saved — no data was cut."}
+PASS  [LIMITS] SIZE: a save of 4,194,303 bytes (one byte below the 4 MiB limit) saves in full  — 200 findings 857/857 {"record":{"id":"f5d5e995-f4ca-458c-b2c5-ce345d04cb97","lotNumber":"LIM-9E86EF","productSlug":"kpv","compoundName":"KPV","sizeLabel":"10mg","strengthId":"c8b1c1
+PASS  [LIMITS] SIZE: a save of 4,194,304 bytes (exactly at the 4 MiB limit) saves in full  — 200 findings 857/857 {"record":{"id":"f5d5e995-f4ca-458c-b2c5-ce345d04cb97","lotNumber":"LIM-9E86EF","productSlug":"kpv","compoundName":"KPV","sizeLabel":"10mg","strengthId":"c8b1c1
+PASS  [LIMITS] SIZE: a save of 4,194,305 bytes (one byte above) is REFUSED  — 400
+PASS  [LIMITS] SIZE: the message names the size submitted and the limit  — Size of this save (bytes): 4,194,305 submitted; the limit is 4,194,304. Nothing was saved — no data was cut.
+PASS  [LIMITS] SIZE: the stored record is unchanged (nothing cut, nothing partially saved)
+PASS  [LIMITS] EXTRACT: a 23-page PDF with 1,000 analytes (at the limit) records all 1,000  — 201 1000 {"record":{"id":"747a277e-6afd-46b9-b500-9dcf6f9e5f35","lotNumber":"LP1000-9E86EF-LOT","productSlug":"kpv","compoundName":"KPV","sizeLabel":"10mg","strengthId":
+PASS  [LIMITS] EXTRACT: a 23-page PDF with 1,001 analytes still uploads (the record is created for manual entry)  — 201 {"record":{"id":"e22e0c7b-e728-413f-9316-0f06093e8889","lotNumber":"LP1001-9E86EF-LOT","productSlug":"kpv","compoundName":"KPV","sizeLabel":"10mg","strengthId":
+PASS  [LIMITS] EXTRACT: over the limit NONE of the structure is recorded (no findings, no purity/quantity structure — never a part)  — {"t":0}
+PASS  [LIMITS] EXTRACT: the administrator is told which limit and how many (1,001 vs 1,000)  — none recorded (never a part) — Analytes under finding 1 (Residual solvents): 1,001 submitted; the limit is 1,000. Enter them by hand from the PDF
+PASS  [LIMITS] EXTRACT: the original PDF is preserved byte-for-byte  — 200 154694/154694
+
+[LIMITS] 39 passed, 0 failed (39 checks)

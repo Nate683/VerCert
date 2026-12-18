@@ -1,0 +1,172 @@
+fixtures: VC-2T — 30mg (12525779-8513-43c6-acf7-0a2f4df14b8f), 60mg (97472894-3668-4f80-957a-80e930155a74); tag 239587
+PASS  [P1-API] AUTH: GET /api/executive/certificates refuses signed-out (401) and customers (401)  — 401/401
+PASS  [P1-API] AUTH: GET /api/executive/certificates/contract refuses signed-out (401) and customers (401)  — 401/401
+PASS  [P1-API] AUTH: GET /api/executive/certificates/x/preview refuses signed-out (401) and customers (401)  — 401/401
+PASS  [P1-API] AUTH: GET /api/executive/certificates/x/pdf refuses signed-out (401) and customers (401)  — 401/401
+PASS  [P1-API] AUTH: POST /api/executive/certificates/settings refuses signed-out (401) and customers (401)  — 401/401
+PASS  [P1-API] AUTH: executive upload route works only with an executive session (checked below); customer upload refused
+PASS  [P1-API] settings: laboratory created with its verification host
+PASS  [P1-API] NEW LOT: upload creates a draft (201)  — {"record":{"id":"827bffd5-19ad-4672-b059-796473f821d2","lotNumber":"VC-239587-L1","productSlug":"vc2t","compoundName":"VC-2T","sizeLabel":"30mg","strengthId":"12525779-8513-43c6-acf7-0a2f4df14b8f","sk
+PASS  [P1-API] NEW LOT: entry kind new_lot; pending, hidden, needs review — nothing published
+PASS  [P1-API] EXTRACTION: report number (not the accreditation number), complete client lot (not the manufacturer lot)
+PASS  [P1-API] EXTRACTION: product, permanent strength and laboratory matched exactly
+PASS  [P1-API] EXTRACTION: purity is the result, not the specification; measured quantity, not the label claim
+PASS  [P1-API] EXTRACTION: tests with limit and laboratory status; 'Not detected' stays as printed
+PASS  [P1-API] EXTRACTION: every found value keeps its source passage
+PASS  [P1-API] EXTRACTION: the accreditation number was refused with a reason
+PASS  [P1-API] LOT: the lot is recorded with its permanent strength
+PASS  [P1-API] DRAFT: invisible to public search and the public PDF route
+PASS  [P1-API] DRAFT: an incomplete draft saves (clearing appearance and a test)
+PASS  [P1-API] GATE: publish before approval is refused (409)
+PASS  [P1-API] GATE: approval refused while not reviewed and link unconfirmed
+PASS  [P1-API] GATE: confirming a link other than the stored one is refused
+PASS  [P1-API] CONFIRM: Confirm Laboratory Link succeeds for the exact stored URL
+PASS  [P1-API] CONFIRM: bound to the PDF's SHA-256, the report and the URL
+PASS  [P1-API] APPROVE: succeeds once review, confirmation and acknowledgment are done
+PASS  [P1-API] PUBLISH: explicit publication succeeds
+PASS  [P1-API] SAVE with nothing changed on a published report: no revision, review and manual fields untouched
+PASS  [P1-API] PUBLIC: the original PDF is served byte-for-byte (no-store)
+PASS  [P1-API] CONTRACT: the strength's current lot is the published lot, with its report and confirmed link
+PASS  [P1-API] CONTRACT (pdp): structured findings present; public search projection has none
+PASS  [P1-API] IDENTITY: printed strength ≠ record strength is a HARD requirement
+PASS  [P1-API] IDENTITY: acknowledging findings does not clear an identity conflict
+PASS  [P1-API] IDENTITY: resolving needs an explanation
+PASS  [P1-API] IDENTITY: a documented association can't clear a genuine strength conflict (owner Section 3)  — 400
+PASS  [P1-API] RETEST: joins the chosen lot (lot, product, strength from the lot)
+PASS  [P1-API] RETEST: the PDF's differing printed lot is an identity finding to resolve (not silently accepted)
+PASS  [P1-API] FAILED RETEST: review raises the persistent LABORATORY QUALITY ALERT while still unpublished
+PASS  [P1-API] FAILED RETEST: no inventory instruction in the alert
+PASS  [P1-API] FAILED RETEST: existing published documentation unchanged while the retest is reviewed
+PASS  [P1-API] ALERT: acknowledging needs a note
+PASS  [P1-API] ALERT: acknowledgment recorded; the finding stays FAILED; nothing approved or published
+PASS  [P1-API] ALERT: a distinct later failure is alerted again (2 alerts, the new one open)
+PASS  [P1-API] ALERT: the earlier acknowledgment is kept in the history
+PASS  [P1-API] FAILED RETEST: genuine documentation can be approved after acknowledgment
+PASS  [P1-API] RETEST published: grouped under the same lot; default report = the newest testing (the failed retest)
+PASS  [P1-API] RETEST published: the published failure is a lot warning (laboratory_failure), older passing report still present
+PASS  [P1-API] RETEST: the lot's chronology did not move (first entry unchanged)
+PASS  [P1-API] RETEST: no further alert for the same failures on publication
+PASS  [P1-API] DRAFT never displaces: L1 stays current while L2 is a draft
+PASS  [P1-API] NEW LOT published: L2 current, L1 first historical
+PASS  [P1-API] NEW LOT on an existing lot is refused (use Retest/Replace)
+PASS  [P1-API] CORRECTION: a published report gets a PENDING correction (nothing replaced yet)
+PASS  [P1-API] CORRECTION: the new report number and URL are in the pending correction
+PASS  [P1-API] CORRECTION pending: the published PDF, report number and link stay public, unchanged
+PASS  [P1-API] CORRECTION pending: needs its own review and its own link confirmation
+PASS  [P1-API] CORRECTION: can't publish before its review and confirmation (422)
+PASS  [P1-API] CORRECTION APPROVAL: can't be approved before its own review and link confirmation (422)
+PASS  [P1-API] CORRECTION: its link is confirmed against the corrected PDF
+PASS  [P1-API] CORRECTION: the published version's confirmation is untouched meanwhile
+PASS  [P1-API] CORRECTION APPROVAL: reviewed + confirmed + acknowledged, but not approved → Publish is unavailable
+PASS  [P1-API] CORRECTION APPROVAL: the server refuses to publish an unapproved correction (409), and nothing changes
+PASS  [P1-API] CORRECTION APPROVAL: explicit approval recorded on the correction (who and when), by the same administrator  — "command@example.invalid"
+PASS  [P1-API] CORRECTION APPROVAL: approval publishes nothing — the previous version stays public, intact
+PASS  [P1-API] CORRECTION APPROVAL: approving twice is refused (409)
+PASS  [P1-API] CORRECTION APPROVAL: a later change to the correction withdraws its approval (server-side)
+PASS  [P1-API] CORRECTION APPROVAL: publishing after the withdrawn approval is refused
+PASS  [P1-API] CORRECTION APPROVAL: re-approved after re-review
+PASS  [P1-API] CORRECTION: published atomically
+PASS  [P1-API] CORRECTION APPROVAL: the report now records the correction's approval (approver and time)
+PASS  [P1-API] CORRECTION: the same public URL now serves the corrected PDF; the old one has no public URL
+PASS  [P1-API] CORRECTION: report number, link and corrected-report flag updated together
+PASS  [P1-API] CORRECTION: chronology unchanged (L2 still current, L1 historical, same first entry)
+PASS  [P1-API] CORRECTION: the contract revision of the report changed (stale versions detectable)
+PASS  [P1-API] CORRECTION: obsolete report preserved privately (previous values + original PDF kept)
+PASS  [P1-API] CORRECTION: findings came from the corrected report (quantity 10.91 mg)
+PASS  [P1-API] NEW PDF with the SAME report number and URL still needs a new confirmation
+PASS  [P1-API] LINK EDIT on a published report goes into a pending revision; it is NOT taken offline
+PASS  [P1-API] LINK EDIT: the revision needs a fresh confirmation
+PASS  [P1-API] LINK EDIT: approve_revision on the edit revision is refused until its review and renewed confirmation (422)
+PASS  [P1-API] LINK EDIT: the edit revision can't be published without approval (409)
+PASS  [P1-API] RE-EXTRACT: a hand-entered value is kept
+PASS  [P1-API] RE-EXTRACT: the differing extracted value is listed as a discrepancy with its source  — [["purityData","99.10%","Purity (HPLC): 99.10%"]]
+PASS  [P1-API] RE-EXTRACT: the discrepancy needs a decision (advisory) before approval  — review_quantity,link_not_confirmed,extraction_missing,extraction_discrepancy_purityData,not_reviewed
+PASS  [P1-API] ACCEPT EXTRACTED: replaces the hand-entered value only on explicit choice
+PASS  [P1-API] RE-EXTRACT on a published report goes only into a pending revision
+PASS  [P1-API] HISTORICAL: a future effective date is refused
+PASS  [P1-API] HISTORICAL: a reason is required
+PASS  [P1-API] HISTORICAL: effective date stored (Central midnight); first entry stays the truthful upload time
+PASS  [P1-API] HISTORICAL preview: placed below the newer lots (historical), not current
+PASS  [P1-API] HISTORICAL: changing the effective date needs a reason
+PASS  [P1-API] HISTORICAL: effective date correction recorded (audited)
+PASS  [P1-API] HISTORICAL published: L2 current; L1 then LH, in effective-date order
+PASS  [P1-API] COLORS: preset cap + custom crimp with a validated swatch saved on the lot
+PASS  [P1-API] COLORS: an unsafe custom swatch is refused (400)
+PASS  [P1-API] COLORS: changing a recorded color needs a reason
+PASS  [P1-API] COLORS: every report of the lot shares them (original + retest); other lots unaffected
+PASS  [P1-API] COLORS: missing colors are absent, never guessed
+PASS  [P1-API] COLORS: the retest record shows the lot's colors too
+PASS  [P1-API] WINDOW: a lot older than 12 calendar months leaves ordinary browsing, counted as older
+PASS  [P1-API] WINDOW: the older lot stays reachable by exact lot lookup (and the public lot page)
+PASS  [P1-API] WINDOW: includeOlder returns it in its chronological place
+PASS  [P1-API] WINDOW: a current certificate older than 12 months stays the visible current
+PASS  [P1-API] STRENGTHS are independent: S2's lot never appears for S1, and vice versa
+PASS  [P1-API] HISTORICAL: an effective date that would make it CURRENT ahead of the newest published lot is refused at approval
+PASS  [P1-API] WITHDRAW: a reason is required
+PASS  [P1-API] WITHDRAW: unpublished with reason
+PASS  [P1-API] WITHDRAW of the current lot: the next most recent published lot (L1) becomes current
+PASS  [P1-API] WITHDRAW: exact lookup of the withdrawn lot returns nothing — never an unrelated certificate
+PASS  [P1-API] WITHDRAW: public PDF gone; private PDF kept for executives
+PASS  [P1-API] WITHDRAW: audit records the reason
+PASS  [P1-API] SHARED HOST: a second laboratory is approved for the same host  — {"lab":{"id":"5f67bbc4-db37-477d-b61e-12b11870b001","name":"Westbrook Analytical 239587","verificationHosts":["verify.lab-239587.test"],"accreditationNote":null
+PASS  [P1-API] SHARED HOST: the record starts under the first laboratory
+PASS  [P1-API] SHARED HOST: the confirmation is stored bound to the laboratory record (its id)
+PASS  [P1-API] SHARED HOST: under the other laboratory the same confirmation does NOT count (binding check)  — link_not_confirmed
+PASS  [P1-API] SHARED HOST: approval is refused while the confirmation belongs to another laboratory (422)
+PASS  [P1-API] SHARED HOST: back under the confirmed laboratory, the confirmation counts again
+PASS  [P1-API] SHARED HOST: selecting the other laboratory invalidates the confirmation (cleared, not just mismatched)
+PASS  [P1-API] SHARED HOST: the invalidation is audited with the laboratory change
+PASS  [P1-API] SHARED HOST: cannot be approved without renewed confirmation (422)
+PASS  [P1-API] SHARED HOST: renewed confirmation is bound to the newly selected laboratory
+PASS  [P1-API] SHARED HOST: approved and published after renewed confirmation
+PASS  [P1-API] SHARED HOST: the public report shows the laboratory that was confirmed, with its link
+PASS  [P1-API] SHARED HOST: switching a PUBLISHED report to the first laboratory goes into a pending revision; the published version stays public
+PASS  [P1-API] SHARED HOST: the revision's confirmation is withdrawn (needs renewal under the first laboratory)
+PASS  [P1-API] SHARED HOST: the laboratory revision can't be approved without renewed confirmation (422)
+PASS  [P1-API] SHARED HOST: approved after renewed confirmation, then published explicitly
+PASS  [P1-API] SHARED HOST: the published record is now under the first laboratory, confirmation bound to it
+PASS  [P1-API] MINIMIZATION fixture: a report with a failed test and out-of-criteria results is published
+PASS  [P1-API] MINIMIZATION: /api/verify/search?q=<lot> — no analytical result field and no analytical value
+PASS  [P1-API] MINIMIZATION: /api/verify/search?q=<report number> — no analytical result field and no analytical value
+PASS  [P1-API] MINIMIZATION: /api/verify/search?q=<compound name> — no analytical result field and no analytical value
+PASS  [P1-API] MINIMIZATION: the public search still carries the report's warnings (kind + test name only)
+PASS  [P1-API] MINIMIZATION: /lot/<lot> (signed out) page data — no analytical result field and no analytical value  — 200 
+PASS  [P1-API] MINIMIZATION: /lot/<lot> (signed in) page data — no analytical result field and no analytical value  — 200 
+PASS  [P1-API] MINIMIZATION: the lot page does render the published lot (the scan above covered real data)
+PASS  [P1-API] MINIMIZATION: the registered product page projection (executive contract, pdp) still has the values in its findings
+PASS  [P1-API] MINIMIZATION: warnings carry no value even in the pdp projection (values only in findings)
+PASS  [P1-API] LAB HOSTS: an ordinary edit that would break published links is refused, listing them
+PASS  [P1-API] LAB HOSTS: the refused edit changed nothing
+PASS  [P1-API] LAB HOSTS: adding a host is an ordinary edit
+PASS  [P1-API] LAB HOSTS: a deliberate SECURITY withdrawal disables the affected links
+PASS  [P1-API] LAB HOSTS: public report shows independent verification as UNAVAILABLE (not silently missing); PDF still served
+PASS  [P1-API] LAB HOSTS: reason, administrator and time recorded
+PASS  [P1-API] SYNTHETIC: can't be approved for publication (test_record is a hard requirement)
+PASS  [P1-API] SYNTHETIC: privately previewable (marked test, not public)
+PASS  [P1-API] SYNTHETIC: never in public search, lot page, public PDF or contract
+PASS  [P1-API] PREVIEW boundary: a public endpoint can't be switched to preview by a parameter
+PASS  [P1-API] PREVIEW of an incomplete draft works and writes nothing
+PASS  [P1-API] PREVIEW gives both projections: public verification groups and product-page data with findings
+PASS  [P1-API] PREVIEW reports an unconfirmed link honestly
+PASS  [P1-API] PREVIEW of a pending revision shows the revision's values
+PASS  [P1-API] RENAME: no 'unknown size' — the permanent id still validates; nothing unpublished
+PASS  [P1-API] RENAME: the contract shows the strength's new name; chronology unchanged
+PASS  [P1-API] INDEPENDENCE: the whole certificate workflow above made no inventory change
+PASS  [P1-API] INDEPENDENCE fixtures applied through the inventory routes  — 200/200/200/200
+PASS  [P1-API] INDEPENDENCE: identical contract + publication eligibility with no inventory lot for the certificate lots
+PASS  [P1-API] INDEPENDENCE: identical contract + publication eligibility with received, unreleased, nonzero stock
+PASS  [P1-API] INDEPENDENCE: identical contract + publication eligibility with released lot (FIFO now points at L1)
+PASS  [P1-API] INDEPENDENCE: identical contract + publication eligibility with zero sellable stock
+PASS  [P1-API] INDEPENDENCE: identical contract + publication eligibility with unavailable (quarantined) lot
+PASS  [P1-API] PROTECTED: the inventory release safeguard allowed release of a lot whose certificate is published  — {"result":{"changes":["release pending → approved","testing untested → passed","VeriCert lot → VC-239587-L1"],"outcome":"updated","held_orders":[],"orders_on_hold":0},"customersNotified":0,"lot":{"id"
+PASS  [P1-API] PROTECTED: the inventory release safeguard still refuses a lot whose certificate was withdrawn  — {"error":"Lot LOT-00002 can't be released: there is no published certificate for VeriCert lot VC-239587-L2 (VC2T-30MG). Publish the certificate for this lot and
+PASS  [P1-API] PROTECTED: the contract's published set equals the inventory rule's SQL published predicate  — 6 vs 6
+PASS  [P1-API] PROTECTED: re-release through the safeguard while the certificate is published  — {"result":{"changes":["release quarantined → approved"],"outcome":"updated","held_orders":[],"orders_on_hold":0},"customersNotified":0,"lot":{"id":"f251c158-d31
+PASS  [P1-API] WITHDRAW of a lot's default report: the lot's remaining published report becomes its default (same lot stays current)
+PASS  [P1-API] PROTECTED: a released lot that loses its certificate still raises the inventory-side alert
+PASS  [P1-API] DELETE of a published certificate needs a reason
+PASS  [P1-API] DELETE with a reason: recoverable soft delete
+PASS  [P1-API] AUDIT: every Phase 1 operation left its audit event
+PASS  [P1-API] AUDIT: lot-level events (colors) appear on every report of the lot
+
+[P1-API] 169 passed, 0 failed (169 checks)

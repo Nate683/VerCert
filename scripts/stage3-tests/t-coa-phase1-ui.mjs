@@ -13,7 +13,7 @@ import { syntheticPdf } from "./pdf-fixture.mjs";
 
 const BASE = "http://localhost:3300";
 const EDGE = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
-const SHOTS = "C:/Users/NateR/OneDrive/Desktop/VeriCert/docs/certificates-phase1";
+const SHOTS = process.env.SHOTS_DIR ?? "C:/Users/NateR/OneDrive/Desktop/VeriCert/docs/certificates-phase1";
 fs.mkdirSync(SHOTS, { recursive: true });
 const pool = new pg.Pool({ host: "127.0.0.1", port: 5491, user: "demo", password: "demo", database: "demo", max: 5 });
 const q = async (t, p = []) => (await pool.query(t, p)).rows;
